@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Çiftçi Sorgulama Botu</title>
+<meta name="theme-color" content="#0d3b22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Çiftçi Sorgu">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --koyu:#0d3b22; --koyu2:#14532d; --yesil:#16a34a; --acikyesil:#dcfce7;
+  --zemin:#eef2ef; --kart:#ffffff; --cizgi:#dde5df; --metin:#182a1f;
+  --soluk:#6b7d72; --altin:#b45309; --kirmizi:#b91c1c;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; padding:0; background:var(--zemin); color:var(--metin);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size:15px}
+button,input,select{font-family:inherit; font-size:inherit}
+.gizli{display:none!important}
+
+/* ---------- PIN / açılış ---------- */
+#pinEkran,#acilis{position:fixed; inset:0; background:linear-gradient(160deg,var(--koyu) 0%,var(--koyu2) 70%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:200; color:#fff; padding:24px}
+#pinEkran img,#acilis img{width:88px; height:88px; border-radius:22px; margin-bottom:14px}
+#pinEkran h1,#acilis h1{font-size:21px; margin:0 0 4px; font-weight:700}
+#pinEkran p,#acilis p{margin:2px 0 18px; opacity:.75; font-size:13px}
+#pinKutu{display:flex; gap:8px; width:100%; max-width:280px}
+#pinGiris{flex:1; padding:13px 14px; border-radius:12px; border:none; outline:none;
+  font-size:18px; letter-spacing:3px; text-align:center; background:rgba(255,255,255,.12); color:#fff}
+#pinGiris::placeholder{color:rgba(255,255,255,.45); letter-spacing:0; font-size:14px}
+#pinBtn{padding:13px 18px; border-radius:12px; border:none; background:var(--yesil); color:#fff; font-weight:700}
+#pinHata{color:#fca5a5; font-size:13px; height:18px; margin-top:12px}
+.salla{animation:salla .4s}
+@keyframes salla{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.donen{width:26px; height:26px; border:3px solid rgba(255,255,255,.25); border-top-color:#fff;
+  border-radius:50%; animation:don 1s linear infinite; margin-top:16px}
+@keyframes don{to{transform:rotate(360deg)}}
+
+/* ---------- kabuk ---------- */
+#uyg{max-width:640px; margin:0 auto; padding-bottom:76px}
+header.ust{position:sticky; top:0; z-index:50; background:var(--koyu);
+  color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; display:flex; align-items:center; gap:10px}
+header.ust img{width:34px; height:34px; border-radius:9px}
+header.ust .b1{flex:1; min-width:0}
+header.ust .b1 .ad{font-weight:700; font-size:16px; line-height:1.15}
+header.ust .b1 .alt{font-size:11px; opacity:.7}
+#kilitBtn{background:rgba(255,255,255,.12); border:none; color:#fff; border-radius:10px; padding:8px 10px; font-size:15px}
+
+/* filtre çubuğu */
+#filtreBar{position:sticky; top:0; z-index:40; background:var(--zemin);
+  padding:10px 12px 8px; display:flex; gap:8px; border-bottom:1px solid var(--cizgi)}
+#filtreBar select{flex:1; min-width:0; padding:9px 8px; border-radius:11px; border:1px solid var(--cizgi);
+  background:var(--kart); color:var(--metin); font-size:14px}
+#filtreTemizle{border:1px solid var(--cizgi); background:var(--kart); border-radius:11px; padding:0 12px; color:var(--kirmizi); font-size:16px}
+
+main{padding:12px}
+.sekme{display:none}
+.sekme.aktif{display:block}
+
+/* arama */
+#aramaKutu{display:flex; gap:8px; margin-bottom:10px}
+#aramaGiris{flex:1; padding:12px 14px; border-radius:13px; border:1px solid var(--cizgi); outline:none; background:var(--kart); font-size:16px}
+#aramaGiris:focus{border-color:var(--yesil)}
+#aramaTemizle{border:1px solid var(--cizgi); background:var(--kart); border-radius:13px; padding:0 14px; color:var(--soluk); font-size:16px}
+.ipucu{font-size:12.5px; color:var(--soluk); margin:2px 2px 10px; line-height:1.5}
+.sonucBilgi{font-size:13px; color:var(--soluk); margin:6px 2px}
+
+/* kartlar & listeler */
+.kart{background:var(--kart); border:1px solid var(--cizgi); border-radius:14px; overflow:hidden; margin-bottom:10px}
+.satir{display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--cizgi); cursor:pointer}
+.satir:last-child{border-bottom:none}
+.satir:active{background:var(--acikyesil)}
+.satir .sol{flex:1; min-width:0}
+.satir .isim{font-weight:600; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.satir .altsatir{font-size:12px; color:var(--soluk); margin-top:1px}
+.satir .sag{text-align:right; flex-shrink:0}
+.satir .sag .v1{font-weight:700; font-size:14px; color:var(--koyu2)}
+.satir .sag .v2{font-size:11.5px; color:var(--soluk)}
+.rozet{display:inline-block; background:var(--acikyesil); color:var(--koyu2); font-weight:700;
+  font-size:11.5px; border-radius:7px; padding:2px 6px; margin-right:6px}
+.grupBaslik{background:var(--koyu2); color:#fff; padding:12px 14px}
+.grupBaslik .gb1{font-size:16px; font-weight:700}
+.grupBaslik .gb2{font-size:12.5px; opacity:.85; margin-top:2px}
+.grupOzet{display:flex; border-bottom:1px solid var(--cizgi); background:#f7faf8}
+.grupOzet div{flex:1; text-align:center; padding:8px 4px}
+.grupOzet .n{font-weight:700; color:var(--koyu2); font-size:14px}
+.grupOzet .l{font-size:10.5px; color:var(--soluk)}
+
+/* özet */
+.kpiIzgara{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px}
+.kpi{background:var(--kart); border:1px solid var(--cizgi); border-radius:13px; padding:10px 12px}
+.kpi .deger{font-size:19px; font-weight:800; color:var(--koyu2); line-height:1.2}
+.kpi .etiket{font-size:11.5px; color:var(--soluk); margin-top:2px}
+.kpi.vurgu{background:var(--koyu2); border-color:var(--koyu2)}
+.kpi.vurgu .deger{color:#fff}
+.kpi.vurgu .etiket{color:rgba(255,255,255,.7)}
+.bolumBaslik{font-size:13px; font-weight:700; color:var(--soluk); text-transform:uppercase;
+  letter-spacing:.4px; margin:16px 2px 8px}
+
+/* detay sayfası */
+#sayfa{position:fixed; inset:0; z-index:100; background:var(--zemin); overflow-y:auto;
+  transform:translateX(100%); transition:transform .22s ease; max-width:640px; margin:0 auto}
+#sayfa.acik{transform:translateX(0)}
+#sayfaUst{position:sticky; top:0; background:var(--koyu); color:#fff; z-index:5;
+  padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; display:flex; align-items:center; gap:10px}
+#geriBtn{background:rgba(255,255,255,.12); border:none; color:#fff; border-radius:10px; padding:8px 12px; font-size:16px}
+#sayfaBaslik{font-weight:700; font-size:15.5px; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#sayfaIc{padding:12px; padding-bottom:40px}
+.dSatir{display:flex; justify-content:space-between; gap:12px; padding:9px 12px; border-bottom:1px solid var(--cizgi); font-size:14px}
+.dSatir:last-child{border-bottom:none}
+.dSatir .de{color:var(--soluk); flex-shrink:0}
+.dSatir .dv{font-weight:600; text-align:right; word-break:break-word}
+.dSatir .dv a{color:var(--yesil); text-decoration:none; font-weight:700}
+.dSatir .dv.para{color:var(--altin)}
+.profil{background:linear-gradient(150deg,var(--koyu2),#1c6b3a); color:#fff; border-radius:14px; padding:16px 14px; margin-bottom:12px}
+.profil .pAd{font-size:19px; font-weight:800}
+.profil .pAlt{font-size:13px; opacity:.85; margin-top:3px}
+.profil .pRozetler{display:flex; gap:6px; margin-top:10px; flex-wrap:wrap}
+.pRozet{background:rgba(255,255,255,.16); border-radius:8px; padding:4px 9px; font-size:12px; font-weight:600}
+
+/* alt menü */
+nav{position:fixed; bottom:0; left:0; right:0; z-index:60; background:var(--kart);
+  border-top:1px solid var(--cizgi); display:flex; max-width:640px; margin:0 auto;
+  padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1; background:none; border:none; padding:9px 4px 7px; color:var(--soluk); font-size:11.5px; font-weight:600}
+nav button .ikon{font-size:21px; display:block; margin-bottom:1px}
+nav button.aktif{color:var(--koyu2)}
+.toast{position:fixed; bottom:84px; left:50%; transform:translateX(-50%); background:var(--koyu);
+  color:#fff; padding:9px 16px; border-radius:20px; font-size:13px; z-index:150; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap}
+.toast.goster{opacity:.95}
+#kurBanner{background:var(--acikyesil); border:1px solid #bbe7c8; border-radius:13px;
+  padding:10px 12px; margin-bottom:12px; font-size:13px; display:flex; gap:10px; align-items:center; color:var(--koyu2)}
+#kurBanner button{border:none; border-radius:9px; padding:7px 12px; font-weight:700}
+#kurYukle{background:var(--yesil); color:#fff}
+#kurKapat{background:transparent; color:var(--soluk); font-size:16px}
+.bos{color:var(--soluk); text-align:center; padding:30px 16px; font-size:14px; line-height:1.6}
+</style>
+</head>
+<body>
+
+<div id="acilis"><img src="icon-192.png" alt=""><h1>Çiftçi Sorgulama Botu</h1><p>Veriler yükleniyor…</p><div class="donen"></div></div>
+
+<div id="pinEkran" class="gizli">
+  <img src="icon-192.png" alt="">
+  <h1>Çiftçi Sorgulama Botu</h1>
+  <p>Devam etmek için şifrenizi girin</p>
+  <div id="pinKutu">
+    <input id="pinGiris" type="password" autocomplete="off" placeholder="Şifre">
+    <button id="pinBtn">Giriş</button>
+  </div>
+  <div id="pinHata"></div>
+</div>
+
+<div id="uyg" class="gizli">
+  <header class="ust">
+    <img src="icon-192.png" alt="">
+    <div class="b1">
+      <div class="ad">Çiftçi Sorgulama Botu</div>
+      <div class="alt" id="surumYazi">DİNAR BÖLGE</div>
+    </div>
+    <button id="kilitBtn" title="Kilitle">🔒</button>
+  </header>
+
+  <div id="filtreBar">
+    <select id="fKantar"><option value="">Tüm Kantarlar</option></select>
+    <select id="fKoy"><option value="">Tüm Köyler</option></select>
+    <button id="filtreTemizle" title="Filtreleri temizle">✕</button>
+  </div>
+
+  <main>
+    <!-- SORGULA -->
+    <section id="sekme-sorgu" class="sekme aktif">
+      <div id="kurBanner" class="gizli">
+        <span id="kurYazi" style="flex:1"></span>
+        <button id="kurYukle" class="gizli">Yükle</button>
+        <button id="kurKapat">✕</button>
+      </div>
+      <div id="aramaKutu">
+        <input id="aramaGiris" type="search" autocomplete="off" placeholder="İsim, grup no veya 262001-5">
+        <button id="aramaTemizle">✕</button>
+      </div>
+      <div class="ipucu">Grup no yazın (örn. <b>262001</b>) → grubun tüm çiftçileri · Grup-sıra (örn. <b>262001-5</b>) → tek çiftçi · İsim veya TC no ile de arayabilirsiniz. Kantar/köy seçip kutuyu boş bırakırsanız tüm köy listelenir.</div>
+      <div id="sonucAlan"></div>
+    </section>
+
+    <!-- GRUPLAR -->
+    <section id="sekme-gruplar" class="sekme">
+      <div class="sonucBilgi" id="grupBilgi"></div>
+      <div id="grupListe"></div>
+    </section>
+
+    <!-- ÖZET -->
+    <section id="sekme-ozet" class="sekme">
+      <div id="ozetAlan"></div>
+    </section>
+  </main>
+
+  <nav>
+    <button data-sekme="sorgu" class="aktif"><span class="ikon">🔍</span>Sorgula</button>
+    <button data-sekme="gruplar"><span class="ikon">👥</span>Gruplar</button>
+    <button data-sekme="ozet"><span class="ikon">📊</span>Bölge Özeti</button>
+  </nav>
+</div>
+
+<div id="sayfa">
+  <div id="sayfaUst">
+    <button id="geriBtn">‹ Geri</button>
+    <div id="sayfaBaslik"></div>
+  </div>
+  <div id="sayfaIc"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ================= yardımcılar ================= */
+const $=(s)=>document.querySelector(s);
+const nf0=new Intl.NumberFormat('tr-TR');
+const nf2=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
+const sayi=(v)=>v==null?'—':nf2.format(v);
+const tam=(v)=>v==null?'—':nf0.format(v);
+const para=(v)=>v==null?'—':nf0.format(v)+' ₺';
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function trKatla(s){
+  return String(s||'').toLocaleLowerCase('tr')
+    .replace(/ı/g,'i').replace(/ö/g,'o').replace(/ü/g,'u')
+    .replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g');
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('goster');setTimeout(()=>t.classList.remove('goster'),2500);}
+
+/* ================= durum ================= */
+let VERI=null;            // çözülmüş veri
+let SURUM='';             // yüklü sürüm
+const filtre={kantar:'',koy:''};
+let sekmeAktif='sorgu';
+const sayfaYigin=[];      // detay sayfası geri yığını
+
+/* ================= şifre çözme ================= */
+const b64c=(b)=>Uint8Array.from(atob(b),(c)=>c.charCodeAt(0));
+async function coz(pin,paket){
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  const anahtar=await crypto.subtle.deriveKey(
+    {name:'PBKDF2',salt:b64c(paket.salt),iterations:paket.iters,hash:'SHA-256'},
+    km,{name:'AES-GCM',length:256},false,['decrypt']);
+  const acik=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64c(paket.iv)},anahtar,b64c(paket.data));
+  return JSON.parse(new TextDecoder().decode(acik));
+}
+async function paketGetir(){
+  const r=await fetch('data.enc.json',{cache:'no-store'});
+  if(!r.ok) throw new Error('indirilemedi');
+  return r.json();
+}
+
+/* ================= açılış ================= */
+async function basla(){
+  if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+  let paket=null;
+  try{paket=await paketGetir();}catch(e){}
+  if(!paket){
+    $('#acilis').innerHTML='<h1>Bağlantı yok</h1><p>İnternete bağlanıp uygulamayı yeniden açın.<br>İlk açılıştan sonra çevrimdışı da çalışır.</p>';
+    return;
+  }
+  const pin=localStorage.getItem('csb_pin');
+  if(pin){
+    try{
+      VERI=await coz(pin,paket); SURUM=paket.surum;
+      uygAc(); return;
+    }catch(e){ localStorage.removeItem('csb_pin'); }
+  }
+  $('#acilis').classList.add('gizli');
+  $('#pinEkran').classList.remove('gizli');
+  $('#pinBtn').onclick=()=>pinDene(paket);
+  $('#pinGiris').onkeydown=(e)=>{if(e.key==='Enter')pinDene(paket);};
+  setTimeout(()=>$('#pinGiris').focus(),150);
+}
+async function pinDene(paket){
+  const pin=$('#pinGiris').value.trim();
+  if(!pin) return;
+  $('#pinBtn').disabled=true; $('#pinHata').textContent='Kontrol ediliyor…';
+  try{
+    VERI=await coz(pin,paket); SURUM=paket.surum;
+    localStorage.setItem('csb_pin',pin);
+    uygAc();
+  }catch(e){
+    $('#pinHata').textContent='Hatalı şifre, tekrar deneyin.';
+    $('#pinKutu').classList.add('salla');
+    setTimeout(()=>$('#pinKutu').classList.remove('salla'),450);
+  }
+  $('#pinBtn').disabled=false;
+}
+
+/* ================= dizinler ================= */
+let KANTARLAR=[], KOYLER={}, GRUPLAR={};
+function dizinKur(){
+  KANTARLAR=[]; KOYLER={}; GRUPLAR={};
+  for(const c of VERI.ciftciler){
+    if(!KANTARLAR.includes(c.k)){KANTARLAR.push(c.k); KOYLER[c.k]=[];}
+    if(c.ko && !KOYLER[c.k].includes(c.ko)) KOYLER[c.k].push(c.ko);
+    let g=GRUPLAR[c.g];
+    if(!g){g=GRUPLAR[c.g]={g:c.g,k:c.k,ko:c.ko,liste:[]};}
+    g.liste.push(c);
+  }
+  for(const k in KOYLER) KOYLER[k].sort((a,b)=>a.localeCompare(b,'tr'));
+}
+function tabanListe(){
+  return VERI.ciftciler.filter(c=>
+    (!filtre.kantar||c.k===filtre.kantar)&&(!filtre.koy||c.ko===filtre.koy));
+}
+
+/* ================= uygulama aç ================= */
+function uygAc(){
+  dizinKur();
+  $('#acilis').classList.add('gizli');
+  $('#pinEkran').classList.add('gizli');
+  $('#uyg').classList.remove('gizli');
+  $('#surumYazi').textContent=`${VERI.bolge} BÖLGE · Veri: ${SURUM} · ${nf0.format(VERI.ciftciler.length)} çiftçi`;
+  filtreDoldur(); baglantilar(); ciz();
+  kurBannerAyarla();
+  setInterval(sessizGuncelle, 30*60*1000);
+  // uygulama arka plandan öne gelince veriyi sessizce tazele
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible') sessizGuncelle();
+  });
+}
+function filtreDoldur(){
+  const fk=$('#fKantar');
+  fk.innerHTML='<option value="">Tüm Kantarlar</option>'+
+    KANTARLAR.map(k=>`<option${filtre.kantar===k?' selected':''}>${esc(k)}</option>`).join('');
+  koyDoldur();
+}
+function koyDoldur(){
+  const koyler=filtre.kantar?KOYLER[filtre.kantar]:[...new Set(VERI.ciftciler.map(c=>c.ko).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
+  $('#fKoy').innerHTML='<option value="">Tüm Köyler</option>'+
+    koyler.map(k=>`<option${filtre.koy===k?' selected':''}>${esc(k)}</option>`).join('');
+}
+function baglantilar(){
+  $('#fKantar').onchange=(e)=>{filtre.kantar=e.target.value; filtre.koy=''; koyDoldur(); ciz();};
+  $('#fKoy').onchange=(e)=>{filtre.koy=e.target.value; ciz();};
+  $('#filtreTemizle').onclick=()=>{filtre.kantar='';filtre.koy='';filtreDoldur();ciz();};
+  $('#aramaGiris').oninput=()=>sorguCiz();
+  $('#aramaTemizle').onclick=()=>{$('#aramaGiris').value='';sorguCiz();};
+  $('#kilitBtn').onclick=()=>{
+    if(confirm('Uygulama kilitlensin mi? Tekrar açmak için şifre gerekir.')){
+      localStorage.removeItem('csb_pin'); location.reload();
+    }};
+  document.querySelectorAll('nav button').forEach(b=>{
+    b.onclick=()=>{
+      sekmeAktif=b.dataset.sekme;
+      document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('aktif',x===b));
+      document.querySelectorAll('.sekme').forEach(s=>s.classList.toggle('aktif',s.id==='sekme-'+sekmeAktif));
+      ciz();
+    };
+  });
+  $('#geriBtn').onclick=sayfaGeri;
+}
+function ciz(){
+  if(sekmeAktif==='sorgu') sorguCiz();
+  else if(sekmeAktif==='gruplar') gruplarCiz();
+  else ozetCiz();
+}
+
+/* ================= sessiz güncelleme ================= */
+async function sessizGuncelle(){
+  try{
+    const paket=await paketGetir();
+    if(paket.surum!==SURUM){
+      const pin=localStorage.getItem('csb_pin'); if(!pin) return;
+      VERI=await coz(pin,paket); SURUM=paket.surum;
+      dizinKur(); filtreDoldur(); ciz();
+      $('#surumYazi').textContent=`${VERI.bolge} BÖLGE · Veri: ${SURUM} · ${nf0.format(VERI.ciftciler.length)} çiftçi`;
+      toast('Veriler güncellendi ✓');
+    }
+  }catch(e){}
+}
+
+/* ================= sorgu ================= */
+function sorguCoz(q){
+  q=q.trim();
+  if(!q) return {tip:'bos'};
+  let m=q.match(/^(\d{6})\s*[-\/,. ]\s*(\d{1,3})$/);
+  if(m) return {tip:'gs',g:+m[1],s:+m[2]};
+  if(/^\d{11}$/.test(q)) return {tip:'tc',tc:q};
+  if(/^\d{6}$/.test(q)) return {tip:'grup',g:+q};
+  if(/^\d{1,5}$/.test(q)) return {tip:'grupKismi',q:q};
+  return {tip:'isim',q:q};
+}
+function sorguCiz(){
+  const q=$('#aramaGiris').value;
+  const alan=$('#sonucAlan');
+  const s=sorguCoz(q);
+  if(s.tip==='gs'){
+    const c=(GRUPLAR[s.g]?.liste||[]).find(x=>x.s===s.s);
+    if(c){alan.innerHTML=sonucBilgi(1)+listeHtml([c]);baglaSatirlar(alan);}
+    else alan.innerHTML=`<div class="bos">${esc(String(s.g))} grubunda ${s.s}. sırada kayıt bulunamadı.</div>`;
+    return;
+  }
+  if(s.tip==='tc'){
+    const l=VERI.ciftciler.filter(c=>c.tc===s.tc);
+    alan.innerHTML=l.length?sonucBilgi(l.length)+listeHtml(l):'<div class="bos">Bu TC kimlik no ile kayıt bulunamadı.</div>';
+    baglaSatirlar(alan); return;
+  }
+  if(s.tip==='grup'){
+    if(GRUPLAR[s.g]) alan.innerHTML=grupHtml(GRUPLAR[s.g]);
+    else alan.innerHTML=`<div class="bos">${esc(String(s.g))} numaralı grup bulunamadı.</div>`;
+    baglaSatirlar(alan); return;
+  }
+  if(s.tip==='grupKismi'){
+    const gl=Object.values(GRUPLAR).filter(g=>String(g.g).includes(s.q))
+      .filter(g=>(!filtre.kantar||g.k===filtre.kantar)&&(!filtre.koy||g.ko===filtre.koy))
+      .sort((a,b)=>a.g-b.g).slice(0,50);
+    if(!gl.length){alan.innerHTML='<div class="bos">Eşleşen grup yok.</div>';return;}
+    alan.innerHTML=`<div class="sonucBilgi">${gl.length} grup eşleşti</div><div class="kart">`+
+      gl.map(g=>grupSatirHtml(g)).join('')+'</div>';
+    baglaSatirlar(alan); return;
+  }
+  if(s.tip==='isim'){
+    const arananlar=trKatla(s.q).split(/\s+/).filter(Boolean);
+    let l=tabanListe().filter(c=>{
+      const h=trKatla(c.ad+' '+(c.baba||''));
+      return arananlar.every(t=>h.includes(t));
+    });
+    const ilk=arananlar[0];
+    l.sort((a,b)=>{
+      const aw=trKatla(a.ad).startsWith(ilk)?0:1, bw=trKatla(b.ad).startsWith(ilk)?0:1;
+      return aw-bw||a.ad.localeCompare(b.ad,'tr');
+    });
+    const kes=l.length>150; if(kes) l=l.slice(0,150);
+    alan.innerHTML=l.length
+      ?sonucBilgi(l.length,kes)+listeHtml(l)
+      :'<div class="bos">Eşleşen çiftçi bulunamadı.<br>Filtreleri kontrol edin.</div>';
+    baglaSatirlar(alan); return;
+  }
+  // boş sorgu
+  const taban=tabanListe();
+  if(filtre.koy||filtre.kantar){
+    let l=[...taban].sort((a,b)=>a.g-b.g||a.s-b.s);
+    const kes=l.length>400; if(kes) l=l.slice(0,400);
+    alan.innerHTML=sonucBilgi(taban.length,kes)+listeHtml(l);
+    baglaSatirlar(alan);
+  }else{
+    alan.innerHTML=`<div class="bos">Aramak için yukarıya yazın<br>veya kantar / köy seçin.</div>`;
+  }
+}
+const sonucBilgi=(n,kes)=>`<div class="sonucBilgi">${nf0.format(n)} kayıt${kes?' (ilk kısmı gösteriliyor, daraltın)':''}</div>`;
+
+function listeHtml(l){
+  return '<div class="kart">'+l.map(c=>`
+    <div class="satir" data-gs="${c.g}-${c.s}">
+      <div class="sol">
+        <div class="isim"><span class="rozet">${c.g}-${c.s}</span>${esc(c.ad)}</div>
+        <div class="altsatir">${esc(c.ko||'')} · ${esc(c.k)}${c.baba?' · Baba: '+esc(c.baba):''}</div>
+      </div>
+      <div class="sag">
+        <div class="v1">${sayi(c.gd)} dk</div>
+        <div class="v2">${tam(c.kota)} ton</div>
+      </div>
+    </div>`).join('')+'</div>';
+}
+function grupSatirHtml(g){
+  const t=g.liste.reduce((a,c)=>a+(c.gd||0),0);
+  return `<div class="satir" data-grup="${g.g}">
+    <div class="sol">
+      <div class="isim"><span class="rozet">${g.g}</span>${esc(g.ko||'')}</div>
+      <div class="altsatir">${esc(g.k)}${VERI.baskanlar[g.g]?' · Başkan: '+esc(VERI.baskanlar[g.g]):''}</div>
+    </div>
+    <div class="sag">
+      <div class="v1">${g.liste.length} çiftçi</div>
+      <div class="v2">${sayi(t)} dk</div>
+    </div>
+  </div>`;
+}
+function grupHtml(g){
+  const top=(al)=>g.liste.reduce((a,c)=>a+(c[al]||0),0);
+  return `<div class="kart">
+    <div class="grupBaslik">
+      <div class="gb1">Grup ${g.g} · ${esc(g.ko||'')}</div>
+      <div class="gb2">${esc(g.k)} Kantarı${VERI.baskanlar[g.g]?' · Başkan: '+esc(VERI.baskanlar[g.g]):''}</div>
+    </div>
+    <div class="grupOzet">
+      <div><div class="n">${g.liste.length}</div><div class="l">Çiftçi</div></div>
+      <div><div class="n">${tam(top('ta'))}</div><div class="l">Taahhüt Ton</div></div>
+      <div><div class="n">${sayi(top('gd'))}</div><div class="l">Gerçekleşen dk</div></div>
+      <div><div class="n">${tam(top('kota'))}</div><div class="l">Son Kota Ton</div></div>
+    </div>
+    ${[...g.liste].sort((a,b)=>a.s-b.s).map(c=>`
+    <div class="satir" data-gs="${c.g}-${c.s}">
+      <div class="sol">
+        <div class="isim"><span class="rozet">${c.s}</span>${esc(c.ad)}</div>
+        <div class="altsatir">Beyan: ${sayi(c.bd)} dk${c.baba?' · Baba: '+esc(c.baba):''}</div>
+      </div>
+      <div class="sag">
+        <div class="v1">${sayi(c.gd)} dk</div>
+        <div class="v2">${tam(c.kota)} ton</div>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+function baglaSatirlar(kap){
+  kap.querySelectorAll('[data-gs]').forEach(el=>{
+    el.onclick=()=>{
+      const [g,s]=el.dataset.gs.split('-').map(Number);
+      const c=(GRUPLAR[g]?.liste||[]).find(x=>x.s===s);
+      if(c) ciftciAc(c);
+    };
+  });
+  kap.querySelectorAll('[data-grup]').forEach(el=>{
+    el.onclick=()=>grupAc(+el.dataset.grup);
+  });
+}
+
+/* ================= detay sayfaları ================= */
+function sayfaAc(baslik,html){
+  sayfaYigin.push({baslik,html});
+  $('#sayfaBaslik').textContent=baslik;
+  $('#sayfaIc').innerHTML=html;
+  baglaSatirlar($('#sayfaIc'));
+  $('#sayfa').classList.add('acik');
+  $('#sayfa').scrollTop=0;
+}
+function sayfaGeri(){
+  sayfaYigin.pop();
+  if(sayfaYigin.length){
+    const u=sayfaYigin[sayfaYigin.length-1];
+    $('#sayfaBaslik').textContent=u.baslik;
+    $('#sayfaIc').innerHTML=u.html;
+    baglaSatirlar($('#sayfaIc'));
+  }else{
+    $('#sayfa').classList.remove('acik');
+  }
+}
+function grupAc(gno){
+  const g=GRUPLAR[gno]; if(!g) return;
+  sayfaAc('Grup '+gno, grupHtml(g));
+}
+function dRow(e,v,cls){
+  if(v==null||v==='') return '';
+  return `<div class="dSatir"><div class="de">${e}</div><div class="dv ${cls||''}">${v}</div></div>`;
+}
+function ciftciAc(c){
+  const telHtml=c.tel?c.tel.split('/').map(t=>{
+    const temiz=t.replace(/\D/g,'');
+    return `<a href="tel:${temiz}">${esc(t.trim())}</a>`;
+  }).join(' · '):null;
+  const digerler=c.tc?VERI.ciftciler.filter(x=>x.tc===c.tc&&!(x.g===c.g&&x.s===c.s)):[];
+  const h=`
+  <div class="profil">
+    <div class="pAd">${esc(c.ad)}</div>
+    <div class="pAlt">${esc(c.ko||'')} · ${esc(c.k)} Kantarı</div>
+    <div class="pRozetler">
+      <span class="pRozet">Grup ${c.g}</span>
+      <span class="pRozet">Sıra ${c.s}</span>
+      ${VERI.baskanlar[c.g]?`<span class="pRozet">Başkan: ${esc(VERI.baskanlar[c.g])}</span>`:''}
+    </div>
+  </div>
+
+  <div class="bolumBaslik">Kimlik Bilgileri</div>
+  <div class="kart">
+    ${dRow('T.C. Kimlik No',esc(c.tc))}
+    ${dRow('Baba Adı',esc(c.baba))}
+    ${dRow('Doğum Tarihi',esc(c.dt))}
+    ${dRow('Telefon',telHtml)}
+  </div>
+
+  <div class="bolumBaslik">Ekim Bilgileri</div>
+  <div class="kart">
+    ${dRow('Beyan Edilen',sayi(c.bd)+' dk')}
+    ${dRow('Gerçekleşen Ekim',`<b style="color:var(--yesil)">${sayi(c.gd)} dk</b>`)}
+    ${dRow('Tahrip',c.tah?sayi(c.tah)+' dk':null)}
+    ${dRow('Mükerrer',c.muk?sayi(c.muk)+' dk':null)}
+    ${dRow('Bakiye Hasat Sahası',c.bak!=null?sayi(c.bak)+' dk':null)}
+  </div>
+
+  <div class="bolumBaslik">Kota Bilgileri</div>
+  <div class="kart">
+    ${dRow('Son Kota (Ekime Orantılı)',`<b style="font-size:16px">${tam(c.kota)} ton</b>`)}
+    ${dRow('Taahhüt A Kotası',c.ta!=null?tam(c.ta)+' ton':null)}
+    ${dRow('EK-3 Kota',c.ek3?tam(c.ek3)+' ton':null)}
+    ${dRow('Devir Aldığı',c.dat?tam(c.dat)+' ton':null)}
+    ${dRow('Kimden Devir Aldı',esc(c.kd))}
+    ${dRow('Devir Ettiği',c.det?tam(c.det)+' ton':null)}
+    ${dRow('Kime Devir Etti',esc(c.ke))}
+    ${dRow('Devir Detayı',esc(c.dd))}
+  </div>
+
+  <div class="bolumBaslik">Avans ve Tedarik</div>
+  <div class="kart">
+    ${dRow('1. Avans',c.a1!=null?para(c.a1)+(c.a1t?` <span style="color:var(--soluk);font-weight:400">(${tam(c.a1t)} ton)</span>`:''):'—','para')}
+    ${dRow('2. Avans',c.a2!=null?para(c.a2)+(c.a2t?` <span style="color:var(--soluk);font-weight:400">(${tam(c.a2t)} ton)</span>`:''):'Henüz ödenmedi','para')}
+    ${dRow('Tohum ('+esc(VERI.tohumCesit)+')',c.th!=null?sayi(c.th)+' kg':'—')}
+    ${dRow('Gübre Avansı',c.gu!=null?para(c.gu):'—','para')}
+  </div>
+  ${digerler.length?`<div class="bolumBaslik">Aynı Kişinin Diğer Kayıtları</div>${listeHtml(digerler)}`:''}
+  `;
+  sayfaAc(c.ad,h);
+}
+
+/* ================= gruplar sekmesi ================= */
+function gruplarCiz(){
+  const gl=Object.values(GRUPLAR)
+    .filter(g=>(!filtre.kantar||g.k===filtre.kantar)&&(!filtre.koy||g.ko===filtre.koy))
+    .sort((a,b)=>a.g-b.g);
+  $('#grupBilgi').textContent=`${gl.length} grup`;
+  $('#grupListe').innerHTML=gl.length
+    ?'<div class="kart">'+gl.map(g=>grupSatirHtml(g)).join('')+'</div>'
+    :'<div class="bos">Bu filtrede grup yok.</div>';
+  baglaSatirlar($('#grupListe'));
+}
+
+/* ================= özet sekmesi ================= */
+function ozetHesap(l){
+  const t=(al)=>l.reduce((a,c)=>a+(c[al]||0),0);
+  return {
+    ciftci:l.length,
+    ekimYapan:l.filter(c=>(c.gd||0)>0).length,
+    grup:new Set(l.map(c=>c.g)).size,
+    koy:new Set(l.map(c=>c.ko)).size,
+    ta:t('ta'), kota:t('kota'), bd:t('bd'), gd:t('gd'),
+    tah:t('tah'), muk:t('muk'), th:t('th'), a1:t('a1'), a2:t('a2'), gu:t('gu'),
+  };
+}
+function ozetCiz(){
+  const taban=tabanListe();
+  const o=ozetHesap(taban);
+  const kapsam=filtre.koy?filtre.koy:(filtre.kantar?filtre.kantar+' Kantarı':VERI.bolge+' Bölgesi');
+  let h=`<div class="sonucBilgi">${esc(kapsam)} · Veri: ${esc(SURUM)}</div>
+  <div class="kpiIzgara">
+    <div class="kpi vurgu"><div class="deger">${tam(o.ciftci)}</div><div class="etiket">Toplam Çiftçi</div></div>
+    <div class="kpi vurgu"><div class="deger">${tam(o.ekimYapan)}</div><div class="etiket">Ekim Yapan Çiftçi</div></div>
+    <div class="kpi"><div class="deger">${tam(o.grup)}</div><div class="etiket">Grup Sayısı</div></div>
+    <div class="kpi"><div class="deger">${tam(o.koy)}</div><div class="etiket">Köy Sayısı</div></div>
+    <div class="kpi"><div class="deger">${tam(o.ta)}</div><div class="etiket">Taahhüt Kota (ton)</div></div>
+    <div class="kpi"><div class="deger">${tam(o.kota)}</div><div class="etiket">Son Kota (ton)</div></div>
+    <div class="kpi"><div class="deger">${sayi(o.bd)}</div><div class="etiket">Beyan Dekar</div></div>
+    <div class="kpi"><div class="deger">${sayi(o.gd)}</div><div class="etiket">Gerçekleşen Dekar</div></div>
+    ${o.tah?`<div class="kpi"><div class="deger">${sayi(o.tah)}</div><div class="etiket">Tahrip (dk)</div></div>`:''}
+    ${o.muk?`<div class="kpi"><div class="deger">${sayi(o.muk)}</div><div class="etiket">Mükerrer (dk)</div></div>`:''}
+    <div class="kpi"><div class="deger">${sayi(o.th)}</div><div class="etiket">Tohum (kg)</div></div>
+    <div class="kpi"><div class="deger">${para(o.a1)}</div><div class="etiket">1. Avans Toplamı</div></div>
+    ${o.a2?`<div class="kpi"><div class="deger">${para(o.a2)}</div><div class="etiket">2. Avans Toplamı</div></div>`:''}
+    <div class="kpi"><div class="deger">${para(o.gu)}</div><div class="etiket">Gübre Avansı Toplamı</div></div>
+  </div>`;
+
+  // kırılım
+  let anahtar,baslik;
+  if(filtre.koy){anahtar='g';baslik='Grup Bazında';}
+  else if(filtre.kantar){anahtar='ko';baslik='Köy Bazında';}
+  else{anahtar='k';baslik='Kantar Bazında';}
+  const gruplu={};
+  for(const c of taban){
+    const key=c[anahtar];
+    (gruplu[key]=gruplu[key]||[]).push(c);
+  }
+  const anahtarlar=Object.keys(gruplu).sort((a,b)=>anahtar==='g'?(+a)-(+b):String(a).localeCompare(String(b),'tr'));
+  h+=`<div class="bolumBaslik">${baslik}</div><div class="kart">`+anahtarlar.map(key=>{
+    const alt=ozetHesap(gruplu[key]);
+    const etiket=anahtar==='g'
+      ?`<span class="rozet">${key}</span>${esc(gruplu[key][0].ko||'')}${VERI.baskanlar[key]?' · '+esc(VERI.baskanlar[key]):''}`
+      :esc(key);
+    return `<div class="satir" data-kirilim="${esc(String(key))}">
+      <div class="sol">
+        <div class="isim">${etiket}</div>
+        <div class="altsatir">${alt.ciftci} çiftçi · ${alt.grup} grup · Tohum ${sayi(alt.th)} kg</div>
+      </div>
+      <div class="sag">
+        <div class="v1">${sayi(alt.gd)} dk</div>
+        <div class="v2">${tam(alt.kota)} ton</div>
+      </div>
+    </div>`;
+  }).join('')+'</div>';
+
+  const alan=$('#ozetAlan');
+  alan.innerHTML=h;
+  alan.querySelectorAll('[data-kirilim]').forEach(el=>{
+    el.onclick=()=>{
+      const v=el.dataset.kirilim;
+      if(anahtar==='k'){filtre.kantar=v;filtre.koy='';}
+      else if(anahtar==='ko'){filtre.koy=v;}
+      else{grupAc(+v);return;}
+      filtreDoldur(); ozetCiz();
+    };
+  });
+}
+
+/* ================= ana ekrana ekle ================= */
+let kurulumOlayi=null;
+window.addEventListener('beforeinstallprompt',(e)=>{e.preventDefault();kurulumOlayi=e;kurBannerAyarla();});
+function kurBannerAyarla(){
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone||localStorage.getItem('csb_banner_kapali')||!VERI) return;
+  const b=$('#kurBanner'); b.classList.remove('gizli');
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(kurulumOlayi){
+    $('#kurYazi').textContent='Uygulamayı telefonunuza ekleyin:';
+    $('#kurYukle').classList.remove('gizli');
+    $('#kurYukle').onclick=async()=>{kurulumOlayi.prompt();kurulumOlayi=null;b.classList.add('gizli');};
+  }else if(ios){
+    $('#kurYazi').innerHTML='Uygulama gibi kullanmak için: <b>Paylaş</b> düğmesi → <b>Ana Ekrana Ekle</b>';
+  }else{
+    $('#kurYazi').innerHTML='Uygulama gibi kullanmak için tarayıcı menüsünden <b>Ana ekrana ekle</b> deyin';
+  }
+  $('#kurKapat').onclick=()=>{localStorage.setItem('csb_banner_kapali','1');b.classList.add('gizli');};
+}
+
+basla();
+</script>
+</body>
+</html>
