@@ -163,6 +163,8 @@ nav button.aktif{color:var(--koyu2)}
 .tr-bitti{background:#fee2e2; color:var(--kirmizi)}
 .tr-devam{background:var(--acikyesil); color:#166534}
 .tr-yok{background:#e9eeeb; color:var(--soluk)}
+.grupOzet{flex-wrap:wrap}
+.grupOzet>div{flex:1 1 33%}
 </style>
 </head>
 <body>
@@ -612,17 +614,32 @@ function sorguCiz(){
 const sonucBilgi=(n,kes)=>`<div class="sonucBilgi">${nf0.format(n)} kayıt${kes?' (ilk kısmı gösteriliyor, daraltın)':''}</div>`;
 
 function listeHtml(l){
-  return '<div class="kart">'+l.map(c=>`
+  return '<div class="kart">'+l.map(c=>{
+    const tk=TAKIPIX[c.g+'-'+c.s], d=tk?tDurum(tk):null;
+    return `
     <div class="satir" data-gs="${c.g}-${c.s}">
       <div class="sol">
-        <div class="isim"><span class="rozet">${c.g}-${c.s}</span>${esc(c.ad)}</div>
-        <div class="altsatir">${esc(c.ko||'')} · ${esc(c.k)}${c.baba?' · Baba: '+esc(c.baba):''}</div>
+        <div class="isim"><span class="rozet">${c.g}-${c.s}</span>${esc(c.ad)}${d?`<span class="tRozet ${d.c}">${d.t}</span>`:''}</div>
+        <div class="altsatir">${esc(c.ko||'')} · ${esc(c.k)}${c.baba?' · Baba: '+esc(c.baba):''}${tk?' · Getirdiği: <b>'+sayi(tTop(tk))+' t</b>':''}</div>
       </div>
       <div class="sag">
         <div class="v1">${sayi(c.gd)} dk</div>
         <div class="v2">${tam(c.kota)} ton</div>
       </div>
-    </div>`).join('')+'</div>';
+    </div>`;}).join('')+'</div>';
+}
+/* Sorgu listesindeki çiftçiler için takip toplamı */
+function takipTop(l){
+  let f=0,c=0,kal=0,bitti=0,girmeyen=0,n=0;
+  for(const x of l){
+    const t=TAKIPIX[x.g+'-'+x.s]; if(!t) continue;
+    n++; f+=+t.f||0; c+=+t.c||0;
+    const kk=+t.k||0, d=tTop(t);
+    kal+=Math.max(kk-d,0);
+    if(kk>0&&d>=kk-5) bitti++;
+    if(kk>0&&d<=0) girmeyen++;
+  }
+  return {n,f,c,getirilen:f+c,kalan:kal,bitti,girmeyen};
 }
 function grupSatirHtml(g){
   const t=g.liste.reduce((a,c)=>a+(c.gd||0),0);
@@ -649,18 +666,24 @@ function grupHtml(g){
       <div><div class="n">${tam(top('ta'))}</div><div class="l">Taahhüt Ton</div></div>
       <div><div class="n">${sayi(top('gd'))}</div><div class="l">Gerçekleşen dk</div></div>
       <div><div class="n">${tam(top('kota'))}</div><div class="l">Son Kota Ton</div></div>
+      ${(()=>{const t=takipTop(g.liste); return t.n?`
+      <div><div class="n">${tam(Math.round(t.getirilen))}</div><div class="l">Getirilen Ton</div></div>
+      <div><div class="n">${tam(Math.round(t.kalan))}</div><div class="l">Kalan Ton</div></div>
+      <div><div class="n">${t.bitti} / ${t.girmeyen}</div><div class="l">Bitti / Girmedi</div></div>`:'';})()}
     </div>
-    ${[...g.liste].sort((a,b)=>a.s-b.s).map(c=>`
+    ${[...g.liste].sort((a,b)=>a.s-b.s).map(c=>{
+    const tk=TAKIPIX[c.g+'-'+c.s], d=tk?tDurum(tk):null;
+    return `
     <div class="satir" data-gs="${c.g}-${c.s}">
       <div class="sol">
-        <div class="isim"><span class="rozet">${c.s}</span>${esc(c.ad)}</div>
-        <div class="altsatir">Beyan: ${sayi(c.bd)} dk${c.baba?' · Baba: '+esc(c.baba):''}</div>
+        <div class="isim"><span class="rozet">${c.s}</span>${esc(c.ad)}${d?`<span class="tRozet ${d.c}">${d.t}</span>`:''}</div>
+        <div class="altsatir">Beyan: ${sayi(c.bd)} dk${c.baba?' · Baba: '+esc(c.baba):''}${tk?' · Getirdiği: <b>'+sayi(tTop(tk))+' t</b>':''}</div>
       </div>
       <div class="sag">
         <div class="v1">${sayi(c.gd)} dk</div>
         <div class="v2">${tam(c.kota)} ton</div>
       </div>
-    </div>`).join('')}
+    </div>`;}).join('')}
   </div>`;
 }
 function baglaSatirlar(kap){
@@ -828,6 +851,13 @@ function ozetCiz(){
     <div class="kpi"><div class="deger">${para(o.a1)}</div><div class="etiket">1. Avans Toplamı</div></div>
     ${o.a2?`<div class="kpi"><div class="deger">${para(o.a2)}</div><div class="etiket">2. Avans Toplamı</div></div>`:''}
     <div class="kpi"><div class="deger">${para(o.gu)}</div><div class="etiket">Gübre Avansı Toplamı</div></div>
+    ${(()=>{const t=takipTop(taban); return t.n?`
+    <div class="kpi vurgu"><div class="deger">${tam(Math.round(t.getirilen))}</div><div class="etiket">Getirilen (ton)</div></div>
+    <div class="kpi vurgu"><div class="deger">${tam(Math.round(t.kalan))}</div><div class="etiket">Kalan (ton)</div></div>
+    <div class="kpi"><div class="deger">${tam(Math.round(t.f))}</div><div class="etiket">Fabrikaya (ton)</div></div>
+    <div class="kpi"><div class="deger">${tam(Math.round(t.c))}</div><div class="etiket">Kantara (ton)</div></div>
+    <div class="kpi"><div class="deger">${tam(t.bitti)}</div><div class="etiket">Pancarı Biten</div></div>
+    <div class="kpi"><div class="deger">${tam(t.girmeyen)}</div><div class="etiket">Söküme Girmeyen</div></div>`:'';})()}
   </div>`;
 
   // kırılım
@@ -849,7 +879,8 @@ function ozetCiz(){
     return `<div class="satir" data-kirilim="${esc(String(key))}">
       <div class="sol">
         <div class="isim">${etiket}</div>
-        <div class="altsatir">${alt.ciftci} çiftçi · ${alt.grup} grup · Tohum ${sayi(alt.th)} kg</div>
+        <div class="altsatir">${alt.ciftci} çiftçi · ${alt.grup} grup${(()=>{const t=takipTop(gruplu[key]);
+          return t.n?` · Getirilen <b>${tam(Math.round(t.getirilen))} t</b> · Kalan ${tam(Math.round(t.kalan))} t`:'';})()}</div>
       </div>
       <div class="sag">
         <div class="v1">${sayi(alt.gd)} dk</div>
