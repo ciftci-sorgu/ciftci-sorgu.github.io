@@ -140,6 +140,29 @@ nav button.aktif{color:var(--koyu2)}
 #kurYukle{background:var(--yesil); color:#fff}
 #kurKapat{background:transparent; color:var(--soluk); font-size:16px}
 .bos{color:var(--soluk); text-align:center; padding:30px 16px; font-size:14px; line-height:1.6}
+
+/* ---------- takip (tesellüm) ---------- */
+#takipDurum{display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:12px;
+  font-size:13px; font-weight:600; margin:6px 0 10px}
+#takipDurum .nokta{width:9px; height:9px; border-radius:50%; background:currentColor; flex:none}
+#takipDurum.guncel{background:var(--acikyesil); color:#166534}
+#takipDurum.dun{background:#fef3c7; color:var(--altin)}
+#takipDurum.eski{background:#fee2e2; color:var(--kirmizi)}
+#takipDurum.yok{background:#e9eeeb; color:var(--soluk)}
+.tOzet{display:flex; flex-wrap:wrap; background:var(--kart); border:1px solid var(--cizgi);
+  border-radius:14px; overflow:hidden; margin-bottom:10px}
+.tOzet div{flex:1 1 33%; text-align:center; padding:9px 4px; border-right:1px solid var(--cizgi)}
+.tOzet div:nth-child(3n),.tOzet div:last-child{border-right:none}
+.tOzet .n{font-weight:700; color:var(--koyu2); font-size:15px}
+.tOzet .l{font-size:10.5px; color:var(--soluk)}
+.cubuk{height:5px; border-radius:3px; background:#e6ece8; overflow:hidden; margin-top:6px}
+.cubuk i{display:block; height:100%; background:var(--yesil); border-radius:3px}
+.cubuk.bitti i{background:var(--kirmizi)}
+.tRozet{display:inline-block; font-size:10.5px; font-weight:700; padding:2px 7px;
+  border-radius:999px; margin-left:6px; vertical-align:middle}
+.tr-bitti{background:#fee2e2; color:var(--kirmizi)}
+.tr-devam{background:var(--acikyesil); color:#166534}
+.tr-yok{background:#e9eeeb; color:var(--soluk)}
 </style>
 </head>
 <body>
@@ -195,6 +218,12 @@ nav button.aktif{color:var(--koyu2)}
       <div id="grupListe"></div>
     </section>
 
+    <!-- TAKİP -->
+    <section id="sekme-takip" class="sekme">
+      <div id="takipDurum" class="yok"><span class="nokta"></span><span id="takipDurumYazi">Takip verisi yükleniyor…</span></div>
+      <div id="takipAlan"></div>
+    </section>
+
     <!-- ÖZET -->
     <section id="sekme-ozet" class="sekme">
       <div id="ozetAlan"></div>
@@ -204,7 +233,8 @@ nav button.aktif{color:var(--koyu2)}
   <nav>
     <button data-sekme="sorgu" class="aktif"><span class="ikon">🔍</span>Sorgula</button>
     <button data-sekme="gruplar"><span class="ikon">👥</span>Gruplar</button>
-    <button data-sekme="ozet"><span class="ikon">📊</span>Bölge Özeti</button>
+    <button data-sekme="takip"><span class="ikon">🚛</span>Takip</button>
+    <button data-sekme="ozet"><span class="ikon">📊</span>Özet</button>
   </nav>
 </div>
 
@@ -323,10 +353,11 @@ function uygAc(){
   $('#surumYazi').textContent=`${VERI.bolge} BÖLGE · Veri: ${SURUM} · ${nf0.format(VERI.ciftciler.length)} çiftçi`;
   filtreDoldur(); baglantilar(); ciz();
   kurBannerAyarla();
+  takipYukle();
   setInterval(sessizGuncelle, 30*60*1000);
   // uygulama arka plandan öne gelince veriyi sessizce tazele
   document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState==='visible') sessizGuncelle();
+    if(document.visibilityState==='visible'){ sessizGuncelle(); takipYukle(); }
   });
 }
 function filtreDoldur(){
@@ -363,7 +394,131 @@ function baglantilar(){
 function ciz(){
   if(sekmeAktif==='sorgu') sorguCiz();
   else if(sekmeAktif==='gruplar') gruplarCiz();
+  else if(sekmeAktif==='takip') takipCiz();
   else ozetCiz();
+}
+
+/* ================= takip (tesellüm) ================= */
+let TAKIP=null, TAKIPIX={};
+async function takipYukle(){
+  try{
+    const r=await fetch('veri.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok) throw new Error('yok');
+    const p=await r.json();
+    TAKIP=p; TAKIPIX={};
+    for(const kan in (p.veri||{})){
+      for(const s of p.veri[kan]){ s.kan=kan; TAKIPIX[s.g+'-'+s.n]=s; }
+    }
+  }catch(e){ TAKIP=null; TAKIPIX={}; }
+  takipDurumYaz();
+  if(sekmeAktif==='takip') takipCiz();
+}
+function takipDurumYaz(){
+  const d=$('#takipDurum'), y=$('#takipDurumYazi');
+  if(!d) return;
+  if(!TAKIP||!TAKIP.meta||!TAKIP.meta.raporTs){
+    d.className='yok'; y.textContent='Takip verisi yok (veri.json yüklenmemiş)'; return;
+  }
+  const t=new Date(TAKIP.meta.raporTs), now=new Date();
+  const gun=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][t.getDay()];
+  const a=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const b=new Date(t.getFullYear(),t.getMonth(),t.getDate());
+  const f=Math.round((a-b)/86400000);
+  d.className=f<=0?'guncel':(f===1?'dun':'eski');
+  y.textContent='Rapor: '+t.toLocaleDateString('tr-TR')+' '+gun+' '+
+    t.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+
+    ' · '+(f<=0?'bugün':(f===1?'dün':f+' gün önce'));
+}
+const tTop=(r)=>(r?((+r.f||0)+(+r.c||0)):0);
+function tDurum(r){
+  if(!r) return null;
+  const k=+r.k||0, d=tTop(r);
+  if(k<=0) return {t:'Ekim yok',c:'tr-bitti'};
+  if(d>=k-5) return {t:'Pancar bitti',c:'tr-bitti'};
+  if(d<=0) return {t:'Söküme girmedi',c:'tr-yok'};
+  return {t:'Devam',c:'tr-devam'};
+}
+function tSatirlar(){
+  const out=[];
+  for(const kan in (TAKIP?.veri||{})){
+    if(filtre.kantar&&kan!==filtre.kantar) continue;
+    for(const s of TAKIP.veri[kan]){
+      if(filtre.koy&&s.v!==filtre.koy) continue;
+      out.push(s);
+    }
+  }
+  return out;
+}
+function tOzetHtml(l){
+  const top=(al)=>l.reduce((a,s)=>a+(+s[al]||0),0);
+  const kalan=l.reduce((a,s)=>a+Math.max((+s.k||0)-tTop(s),0),0);
+  const bitti=l.filter(s=>(+s.k||0)>0&&tTop(s)>=(+s.k||0)-5).length;
+  const girmeyen=l.filter(s=>(+s.k||0)>0&&tTop(s)<=0).length;
+  return `<div class="tOzet">
+    <div><div class="n">${nf0.format(l.length)}</div><div class="l">Çiftçi</div></div>
+    <div><div class="n">${tam(Math.round(top('k')))}</div><div class="l">A Kotası</div></div>
+    <div><div class="n">${tam(Math.round(top('f')))}</div><div class="l">Fabrikaya</div></div>
+    <div><div class="n">${tam(Math.round(top('c')))}</div><div class="l">Kantara</div></div>
+    <div><div class="n">${tam(Math.round(kalan))}</div><div class="l">Kalan Ton</div></div>
+    <div><div class="n">${bitti} / ${girmeyen}</div><div class="l">Bitti / Girmedi</div></div>
+  </div>`;
+}
+function tIlerleme(l){
+  const k=l.reduce((a,s)=>a+(+s.k||0),0), d=l.reduce((a,s)=>a+tTop(s),0);
+  return k>0?Math.max(0,Math.min(100,d/k*100)):0;
+}
+function takipCiz(){
+  const alan=$('#takipAlan');
+  if(!TAKIP){ alan.innerHTML='<div class="bos">Takip verisi yüklenmemiş.<br>veri.json dosyasını depoya ekleyin.</div>'; return; }
+  const l=tSatirlar();
+  if(!l.length){ alan.innerHTML=tOzetHtml(l)+'<div class="bos">Bu filtrede takip kaydı yok.</div>'; return; }
+  let h=tOzetHtml(l);
+  if(!filtre.kantar){
+    const kl={};
+    l.forEach(s=>{ (kl[s.kan]=kl[s.kan]||[]).push(s); });
+    h+='<div class="sonucBilgi">Kantarlar — birine dokunun</div><div class="kart">'+
+      Object.keys(kl).map(kan=>{
+        const g=kl[kan], koy=new Set(g.map(s=>s.v)).size;
+        return `<div class="satir" data-tkantar="${esc(kan)}">
+          <div class="sol"><div class="isim">${esc(kan)}</div>
+            <div class="altsatir">${g.length} çiftçi · ${koy} köy</div>
+            <div class="cubuk"><i style="width:${tIlerleme(g).toFixed(1)}%"></i></div></div>
+          <div class="sag"><div class="v1">${tam(Math.round(g.reduce((a,s)=>a+tTop(s),0)))} ton</div>
+            <div class="v2">kalan ${tam(Math.round(g.reduce((a,s)=>a+Math.max((+s.k||0)-tTop(s),0),0)))}</div></div>
+        </div>`;}).join('')+'</div>';
+  }else if(!filtre.koy){
+    const kl={};
+    l.forEach(s=>{ (kl[s.v]=kl[s.v]||[]).push(s); });
+    h+='<div class="sonucBilgi">'+esc(filtre.kantar)+' köyleri</div><div class="kart">'+
+      Object.keys(kl).sort((a,b)=>a.localeCompare(b,'tr')).map(koy=>{
+        const g=kl[koy];
+        return `<div class="satir" data-tkoy="${esc(koy)}">
+          <div class="sol"><div class="isim">${esc(koy)}</div>
+            <div class="altsatir">${g.length} çiftçi</div>
+            <div class="cubuk"><i style="width:${tIlerleme(g).toFixed(1)}%"></i></div></div>
+          <div class="sag"><div class="v1">${tam(Math.round(g.reduce((a,s)=>a+tTop(s),0)))} ton</div>
+            <div class="v2">kalan ${tam(Math.round(g.reduce((a,s)=>a+Math.max((+s.k||0)-tTop(s),0),0)))}</div></div>
+        </div>`;}).join('')+'</div>';
+  }else{
+    h+='<div class="sonucBilgi">'+esc(filtre.koy)+' · '+l.length+' çiftçi</div><div class="kart">'+
+      [...l].sort((a,b)=>a.g-b.g||a.n-b.n).map(s=>{
+        const d=tDurum(s);
+        return `<div class="satir" data-gs="${s.g}-${s.n}">
+          <div class="sol"><div class="isim"><span class="rozet">${s.g}-${s.n}</span>${esc((s.a+' '+s.s).trim())}
+            <span class="tRozet ${d.c}">${d.t}</span></div>
+            <div class="altsatir">Fabrika ${sayi(s.f)} t · Kantar ${sayi(s.c)} t</div></div>
+          <div class="sag"><div class="v1">${sayi(tTop(s))} ton</div>
+            <div class="v2">kota ${tam(s.k)}</div></div>
+        </div>`;}).join('')+'</div>';
+  }
+  alan.innerHTML=h;
+  baglaSatirlar(alan);
+  alan.querySelectorAll('[data-tkantar]').forEach(el=>{
+    el.onclick=()=>{ filtre.kantar=el.dataset.tkantar; filtre.koy=''; filtreDoldur(); ciz(); };
+  });
+  alan.querySelectorAll('[data-tkoy]').forEach(el=>{
+    el.onclick=()=>{ filtre.koy=el.dataset.tkoy; filtreDoldur(); ciz(); };
+  });
 }
 
 /* ================= sessiz güncelleme ================= */
@@ -549,6 +704,26 @@ function ciftciAc(c){
     return `<a href="tel:${temiz}">${esc(t.trim())}</a>`;
   }).join(' · '):null;
   const digerler=c.tc?VERI.ciftciler.filter(x=>x.tc===c.tc&&!(x.g===c.g&&x.s===c.s)):[];
+  const tk=TAKIPIX[c.g+'-'+c.s];
+  let tesellumHtml='';
+  if(tk){
+    const d=tDurum(tk), top=tTop(tk), kal=Math.max((+tk.k||0)-top,0), fazla=top-(+tk.k||0);
+    const yuzde=(+tk.k||0)>0?Math.max(0,Math.min(100,top/tk.k*100)):0;
+    tesellumHtml=`
+  <div class="bolumBaslik">Tesellüm (Söküm) <span class="tRozet ${d.c}">${d.t}</span></div>
+  <div class="kart">
+    ${dRow('Fabrikaya Götürdüğü',`<b style="color:var(--koyu2)">${sayi(tk.f)} ton</b>`)}
+    ${dRow('Kantara Getirdiği',`<b style="color:var(--koyu2)">${sayi(tk.c)} ton</b>`)}
+    ${dRow('Toplam Getirdiği',`<b style="font-size:16px">${sayi(top)} ton</b>`)}
+    ${dRow('Kalan',`<b style="color:${kal>0?'var(--altin)':'var(--yesil)'}">${sayi(kal)} ton</b>`)}
+    ${fazla>=20?dRow('A Kotası Üstü (C)',`<b style="color:var(--kirmizi)">${sayi(fazla)} ton</b>`):''}
+    ${dRow('Fire Ortalaması',tk.fi?sayi(tk.fi)+' %':null)}
+    ${dRow('Polar Ortalaması',tk.po?sayi(tk.po)+' %':null)}
+    <div style="padding:10px 12px"><div class="cubuk${top>=(+tk.k||0)-5?' bitti':''}"><i style="width:${yuzde.toFixed(1)}%"></i></div>
+      <div style="font-size:11px;color:var(--soluk);margin-top:5px">
+        ${TAKIP?.meta?.raporTs?new Date(TAKIP.meta.raporTs).toLocaleDateString('tr-TR')+' raporuna göre':''}</div></div>
+  </div>`;
+  }
   const h=`
   <div class="profil">
     <div class="pAd">${esc(c.ad)}</div>
@@ -588,6 +763,8 @@ function ciftciAc(c){
     ${dRow('Kime Devir Etti',esc(c.ke))}
     ${dRow('Devir Detayı',esc(c.dd))}
   </div>
+
+  ${tesellumHtml}
 
   <div class="bolumBaslik">Avans ve Tedarik</div>
   <div class="kart">
