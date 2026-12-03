@@ -163,8 +163,6 @@ nav button.aktif{color:var(--koyu2)}
 .tr-bitti{background:#fee2e2; color:var(--kirmizi)}
 .tr-devam{background:var(--acikyesil); color:#166534}
 .tr-yok{background:#e9eeeb; color:var(--soluk)}
-.grupOzet{flex-wrap:wrap}
-.grupOzet>div{flex:1 1 33%}
 </style>
 </head>
 <body>
@@ -379,6 +377,12 @@ function baglantilar(){
   $('#filtreTemizle').onclick=()=>{filtre.kantar='';filtre.koy='';filtreDoldur();ciz();};
   $('#aramaGiris').oninput=()=>sorguCiz();
   $('#aramaTemizle').onclick=()=>{$('#aramaGiris').value='';sorguCiz();};
+  /* gizli yönetici girişi: başlık altındaki satıra 5 kez dokun */
+  let _yd=0,_yz=null;
+  $('#surumYazi').onclick=()=>{
+    _yd++; clearTimeout(_yz); _yz=setTimeout(()=>{_yd=0;},1500);
+    if(_yd>=5){ _yd=0; yoneticiAc(); }
+  };
   $('#kilitBtn').onclick=()=>{
     if(confirm('Uygulama kilitlensin mi? Tekrar açmak için şifre gerekir.')){
       localStorage.removeItem('csb_pin'); location.reload();
@@ -608,32 +612,17 @@ function sorguCiz(){
 const sonucBilgi=(n,kes)=>`<div class="sonucBilgi">${nf0.format(n)} kayıt${kes?' (ilk kısmı gösteriliyor, daraltın)':''}</div>`;
 
 function listeHtml(l){
-  return '<div class="kart">'+l.map(c=>{
-    const tk=TAKIPIX[c.g+'-'+c.s], d=tk?tDurum(tk):null;
-    return `
+  return '<div class="kart">'+l.map(c=>`
     <div class="satir" data-gs="${c.g}-${c.s}">
       <div class="sol">
-        <div class="isim"><span class="rozet">${c.g}-${c.s}</span>${esc(c.ad)}${d?`<span class="tRozet ${d.c}">${d.t}</span>`:''}</div>
-        <div class="altsatir">${esc(c.ko||'')} · ${esc(c.k)}${c.baba?' · Baba: '+esc(c.baba):''}${tk?' · Getirdiği: <b>'+sayi(tTop(tk))+' t</b>':''}</div>
+        <div class="isim"><span class="rozet">${c.g}-${c.s}</span>${esc(c.ad)}</div>
+        <div class="altsatir">${esc(c.ko||'')} · ${esc(c.k)}${c.baba?' · Baba: '+esc(c.baba):''}</div>
       </div>
       <div class="sag">
         <div class="v1">${sayi(c.gd)} dk</div>
         <div class="v2">${tam(c.kota)} ton</div>
       </div>
-    </div>`;}).join('')+'</div>';
-}
-/* Sorgu listesindeki çiftçiler için takip toplamı */
-function takipTop(l){
-  let f=0,c=0,kal=0,bitti=0,girmeyen=0,n=0;
-  for(const x of l){
-    const t=TAKIPIX[x.g+'-'+x.s]; if(!t) continue;
-    n++; f+=+t.f||0; c+=+t.c||0;
-    const kk=+t.k||0, d=tTop(t);
-    kal+=Math.max(kk-d,0);
-    if(kk>0&&d>=kk-5) bitti++;
-    if(kk>0&&d<=0) girmeyen++;
-  }
-  return {n,f,c,getirilen:f+c,kalan:kal,bitti,girmeyen};
+    </div>`).join('')+'</div>';
 }
 function grupSatirHtml(g){
   const t=g.liste.reduce((a,c)=>a+(c.gd||0),0);
@@ -660,24 +649,18 @@ function grupHtml(g){
       <div><div class="n">${tam(top('ta'))}</div><div class="l">Taahhüt Ton</div></div>
       <div><div class="n">${sayi(top('gd'))}</div><div class="l">Gerçekleşen dk</div></div>
       <div><div class="n">${tam(top('kota'))}</div><div class="l">Son Kota Ton</div></div>
-      ${(()=>{const t=takipTop(g.liste); return t.n?`
-      <div><div class="n">${tam(Math.round(t.getirilen))}</div><div class="l">Getirilen Ton</div></div>
-      <div><div class="n">${tam(Math.round(t.kalan))}</div><div class="l">Kalan Ton</div></div>
-      <div><div class="n">${t.bitti} / ${t.girmeyen}</div><div class="l">Bitti / Girmedi</div></div>`:'';})()}
     </div>
-    ${[...g.liste].sort((a,b)=>a.s-b.s).map(c=>{
-    const tk=TAKIPIX[c.g+'-'+c.s], d=tk?tDurum(tk):null;
-    return `
+    ${[...g.liste].sort((a,b)=>a.s-b.s).map(c=>`
     <div class="satir" data-gs="${c.g}-${c.s}">
       <div class="sol">
-        <div class="isim"><span class="rozet">${c.s}</span>${esc(c.ad)}${d?`<span class="tRozet ${d.c}">${d.t}</span>`:''}</div>
-        <div class="altsatir">Beyan: ${sayi(c.bd)} dk${c.baba?' · Baba: '+esc(c.baba):''}${tk?' · Getirdiği: <b>'+sayi(tTop(tk))+' t</b>':''}</div>
+        <div class="isim"><span class="rozet">${c.s}</span>${esc(c.ad)}</div>
+        <div class="altsatir">Beyan: ${sayi(c.bd)} dk${c.baba?' · Baba: '+esc(c.baba):''}</div>
       </div>
       <div class="sag">
         <div class="v1">${sayi(c.gd)} dk</div>
         <div class="v2">${tam(c.kota)} ton</div>
       </div>
-    </div>`;}).join('')}
+    </div>`).join('')}
   </div>`;
 }
 function baglaSatirlar(kap){
@@ -845,13 +828,6 @@ function ozetCiz(){
     <div class="kpi"><div class="deger">${para(o.a1)}</div><div class="etiket">1. Avans Toplamı</div></div>
     ${o.a2?`<div class="kpi"><div class="deger">${para(o.a2)}</div><div class="etiket">2. Avans Toplamı</div></div>`:''}
     <div class="kpi"><div class="deger">${para(o.gu)}</div><div class="etiket">Gübre Avansı Toplamı</div></div>
-    ${(()=>{const t=takipTop(taban); return t.n?`
-    <div class="kpi vurgu"><div class="deger">${tam(Math.round(t.getirilen))}</div><div class="etiket">Getirilen (ton)</div></div>
-    <div class="kpi vurgu"><div class="deger">${tam(Math.round(t.kalan))}</div><div class="etiket">Kalan (ton)</div></div>
-    <div class="kpi"><div class="deger">${tam(Math.round(t.f))}</div><div class="etiket">Fabrikaya (ton)</div></div>
-    <div class="kpi"><div class="deger">${tam(Math.round(t.c))}</div><div class="etiket">Kantara (ton)</div></div>
-    <div class="kpi"><div class="deger">${tam(t.bitti)}</div><div class="etiket">Pancarı Biten</div></div>
-    <div class="kpi"><div class="deger">${tam(t.girmeyen)}</div><div class="etiket">Söküme Girmeyen</div></div>`:'';})()}
   </div>`;
 
   // kırılım
@@ -873,8 +849,7 @@ function ozetCiz(){
     return `<div class="satir" data-kirilim="${esc(String(key))}">
       <div class="sol">
         <div class="isim">${etiket}</div>
-        <div class="altsatir">${alt.ciftci} çiftçi · ${alt.grup} grup${(()=>{const t=takipTop(gruplu[key]);
-          return t.n?` · Getirilen <b>${tam(Math.round(t.getirilen))} t</b> · Kalan ${tam(Math.round(t.kalan))} t`:'';})()}</div>
+        <div class="altsatir">${alt.ciftci} çiftçi · ${alt.grup} grup · Tohum ${sayi(alt.th)} kg</div>
       </div>
       <div class="sag">
         <div class="v1">${sayi(alt.gd)} dk</div>
@@ -894,6 +869,132 @@ function ozetCiz(){
       filtreDoldur(); ozetCiz();
     };
   });
+}
+
+/* ================= yönetici: Excel -> veri.json -> GitHub ================= */
+const GH_REPO='ciftci-sorgu/ciftci-sorgu.github.io', GH_PATH='veri.json', GH_DAL='main';
+const ghTokenAl=()=>{try{return localStorage.getItem('csb_gh')||'';}catch(e){return '';}};
+const ghTokenYaz=(t)=>{try{localStorage.setItem('csb_gh',t);}catch(e){}};
+function b64(u8){let s='';const CH=0x8000;
+  for(let i=0;i<u8.length;i+=CH) s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+  return btoa(s);}
+function xlsxYukle(){
+  return new Promise((res,rej)=>{
+    if(window.XLSX) return res();
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload=()=>res(); s.onerror=()=>rej(new Error('Excel okuyucu yüklenemedi (internet?)'));
+    document.head.appendChild(s);
+  });
+}
+const yUp=(s)=>String(s==null?'':s).replace(/i/g,'İ').replace(/ı/g,'I').toUpperCase();
+function ySayi(v){if(v==null||v==='')return 0;
+  if(typeof v==='number')return Math.round(v*1000)/1000;
+  const x=parseFloat(String(v).replace(/\./g,'').replace(',','.'));return isNaN(x)?0:x;}
+function yParse(wb){
+  const ATLA={'ÖZET':1,'SÖKÜME GİRMEYENLER':1,'A KOTASI ÜSTÜ (C KOTA)':1};
+  const veri={}; let n=0;
+  for(const sn of wb.SheetNames){
+    if(ATLA[yUp(sn).trim()]) continue;
+    const ws=wb.Sheets[sn]; if(!ws) continue;
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+    if(rows.length<4) continue;
+    const ix={}; (rows[2]||[]).forEach((v,i)=>{if(v!=null){const k=yUp(String(v)).replace(/\s+/g,' ').trim(); if(!(k in ix)) ix[k]=i;}});
+    const C=(k)=>ix[k]===undefined?-1:ix[k];
+    const cKan=C('KANTARI'),cKoy=C('KÖYÜ'),cG=C('GRUP'),cN=C('NO'),cA=C('ADI'),cS=C('SOYADI'),
+          cK=C('A KOTASI'),cT=C('TESELLÜM TAHMİN TON'),cF=C('FABRİKAYA GİDEN TON'),
+          cC=C('KANTARA GETİRDİĞİ TON'),cFi=C('FİRE ORT (%)'),cPo=C('POLAR ORT (%)');
+    if(cA<0||cF<0) continue;
+    for(let i=3;i<rows.length;i++){
+      const r=rows[i]||[]; const g=(c)=>c>=0&&c<r.length?r[c]:null;
+      const ad=g(cA), sy=g(cS);
+      if(sy!=null&&yUp(String(sy)).trim()==='TOPLAM') break;
+      if((ad==null||String(ad).trim()==='')&&(sy==null||String(sy).trim()==='')) break;
+      const kan=yUp(g(cKan)||'').trim()||'BİLİNMEYEN';
+      (veri[kan]=veri[kan]||[]).push({g:g(cG)||'',n:g(cN)||'',
+        a:String(ad||'').trim(),s:String(sy||'').trim(),
+        v:String(g(cKoy)||sn).trim(),k:ySayi(g(cK)),t:ySayi(g(cT)),
+        f:ySayi(g(cF)),c:ySayi(g(cC)),fi:ySayi(g(cFi)),po:ySayi(g(cPo))});
+      n++;
+    }
+  }
+  if(!n) throw new Error('Dosyada çiftçi satırı yok. KAMYON çıktısı mı?');
+  return {veri,n};
+}
+function yRaporTs(ad){
+  let m=String(ad||'').match(/(\d{4})(\d{2})(\d{2})[_-](\d{2})(\d{2})/);
+  if(m) return new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]).toISOString();
+  m=String(ad||'').match(/(\d{4})(\d{2})(\d{2})/);
+  if(m) return new Date(+m[1],+m[2]-1,+m[3]).toISOString();
+  return new Date().toISOString();
+}
+async function ghYayinla(metin,mesaj){
+  const t=ghTokenAl(); if(!t) throw new Error('Önce GitHub anahtarını girin.');
+  const url=`https://api.github.com/repos/${GH_REPO}/contents/${GH_PATH}`;
+  const h={Authorization:'Bearer '+t,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  let sha=null;
+  const q=await fetch(url+'?ref='+GH_DAL,{headers:h,cache:'no-store'});
+  if(q.ok) sha=(await q.json()).sha;
+  else if(q.status===401) throw new Error('Anahtar geçersiz (401). Yeni anahtar girin.');
+  else if(q.status===403) throw new Error('Anahtarın bu depoya yetkisi yok (403).');
+  else if(q.status!==404) throw new Error('GitHub yanıt vermedi ('+q.status+')');
+  const govde={message:mesaj,branch:GH_DAL,content:b64(new TextEncoder().encode(metin))};
+  if(sha) govde.sha=sha;
+  const r=await fetch(url,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(govde)});
+  if(!r.ok) throw new Error('Yayınlanamadı ('+r.status+') '+(await r.text()).slice(0,100));
+}
+function yoneticiAc(){
+  sayfaAc('Veri Güncelle',`
+    <div class="bolumBaslik">1 · GitHub Anahtarı</div>
+    <div class="kart" style="padding:12px">
+      <input id="ghTok" type="password" placeholder="github_pat_… / ghp_…" value="${esc(ghTokenAl())}"
+        autocomplete="off" style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--cizgi);background:var(--kart);color:var(--metin);font-size:14px">
+      <div class="sonucBilgi">Bir kez girilir, yalnızca bu cihazda saklanır. Depoya yazma yetkisi olan anahtar.</div>
+    </div>
+    <div class="bolumBaslik">2 · Günün KAMYON Excel'i</div>
+    <div class="kart" style="padding:12px">
+      <input id="yXl" type="file" accept=".xlsx" style="width:100%;font-size:13px">
+      <button id="yYayin" style="width:100%;margin-top:12px;padding:13px;border:none;border-radius:11px;background:var(--yesil);color:#fff;font-weight:700;font-size:15px">Çevir ve Yayınla</button>
+      <button id="yIndir" style="width:100%;margin-top:8px;padding:11px;border:1px solid var(--cizgi);border-radius:11px;background:var(--kart);color:var(--metin);font-weight:600">Sadece veri.json indir</button>
+      <div id="yDurum" class="sonucBilgi"></div>
+    </div>`);
+  const ic=$('#sayfaIc'), durum=ic.querySelector('#yDurum');
+  const yaz=(m)=>{durum.innerHTML=m;};
+  const paketle=async()=>{
+    const f=ic.querySelector('#yXl').files[0];
+    if(!f) throw new Error('Önce Excel dosyasını seçin.');
+    yaz('Excel okunuyor…');
+    await xlsxYukle();
+    const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
+    const p=yParse(wb);
+    return {dosya:f,metin:JSON.stringify({meta:{raporTs:yRaporTs(f.name),
+      updatedAt:new Date().toISOString(),fileName:f.name,n:p.n,
+      kantarlar:Object.keys(p.veri)},veri:p.veri}),n:p.n,kantar:Object.keys(p.veri).length};
+  };
+  ic.querySelector('#yYayin').onclick=async()=>{
+    const b=ic.querySelector('#yYayin'); b.disabled=true;
+    try{
+      const tok=ic.querySelector('#ghTok').value.trim();
+      if(tok) ghTokenYaz(tok);
+      const p=await paketle();
+      yaz('GitHub\'a yazılıyor…');
+      await ghYayinla(p.metin,'veri.json güncellendi · '+p.dosya.name);
+      yaz(`<b style="color:var(--yesil)">Yayınlandı ✓</b> ${p.n} çiftçi · ${p.kantar} kantar.<br>
+           Çavuşların ekranı 1-2 dakika içinde güncellenir.`);
+      toast('Yayınlandı ✓'); takipYukle();
+    }catch(e){ yaz('<b style="color:var(--kirmizi)">'+esc(e.message||String(e))+'</b>'); }
+    b.disabled=false;
+  };
+  ic.querySelector('#yIndir').onclick=async()=>{
+    try{
+      const p=await paketle();
+      const u=URL.createObjectURL(new Blob([p.metin],{type:'application/json'}));
+      const a=document.createElement('a'); a.href=u; a.download='veri.json';
+      document.body.appendChild(a); a.click();
+      setTimeout(()=>{URL.revokeObjectURL(u);a.remove();},2000);
+      yaz(`veri.json indirildi · ${p.n} çiftçi. Depoya elle yükleyebilirsiniz.`);
+    }catch(e){ yaz('<b style="color:var(--kirmizi)">'+esc(e.message||String(e))+'</b>'); }
+  };
 }
 
 /* ================= ana ekrana ekle ================= */
