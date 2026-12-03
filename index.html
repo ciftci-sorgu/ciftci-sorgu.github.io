@@ -165,11 +165,6 @@ nav button.aktif{color:var(--koyu2)}
 .tr-yok{background:#e9eeeb; color:var(--soluk)}
 .grupOzet{flex-wrap:wrap}
 .grupOzet>div{flex:1 1 33%}
-/* GEÇİCİ: şifre göster — sonra bu blok silinecek */
-#sifreBtn{background:rgba(255,255,255,.12); border:none; color:#fff; border-radius:10px;
-  padding:8px 10px; font-size:15px; margin-right:6px}
-.sifreKutu{font-size:26px; font-weight:700; letter-spacing:2px; text-align:center;
-  padding:22px 12px; color:var(--koyu2); user-select:all; -webkit-user-select:all; word-break:break-all}
 </style>
 </head>
 <body>
@@ -194,8 +189,6 @@ nav button.aktif{color:var(--koyu2)}
       <div class="ad">Çiftçi Sorgulama Botu</div>
       <div class="alt" id="surumYazi">DİNAR BÖLGE</div>
     </div>
-    <!-- GEÇİCİ: şifre göster — sonra bu satır silinecek -->
-    <button id="sifreBtn" title="Şifreyi göster">🔑</button>
     <button id="kilitBtn" title="Kilitle">🔒</button>
   </header>
 
@@ -386,15 +379,6 @@ function baglantilar(){
   $('#filtreTemizle').onclick=()=>{filtre.kantar='';filtre.koy='';filtreDoldur();ciz();};
   $('#aramaGiris').oninput=()=>sorguCiz();
   $('#aramaTemizle').onclick=()=>{$('#aramaGiris').value='';sorguCiz();};
-  /* GEÇİCİ: şifre göster — sonra bu blok silinecek */
-  $('#sifreBtn').onclick=()=>{
-    const pin=localStorage.getItem('csb_pin');
-    sayfaAc('Kayıtlı Şifre', pin
-      ? `<div class="kart"><div class="sifreKutu">${esc(pin)}</div></div>
-         <div class="sonucBilgi">Bu cihazda kayıtlı şifre. Üzerine basılı tutup kopyalayabilirsiniz.
-         Bir yere not edin — bu buton daha sonra kaldırılacak.</div>`
-      : `<div class="bos">Bu cihazda kayıtlı şifre yok.<br>Şifreyle giriş yapılmış bir cihazda bakın.</div>`);
-  };
   $('#kilitBtn').onclick=()=>{
     if(confirm('Uygulama kilitlensin mi? Tekrar açmak için şifre gerekir.')){
       localStorage.removeItem('csb_pin'); location.reload();
