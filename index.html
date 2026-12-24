@@ -464,10 +464,20 @@ function sekerPosaHtml(av){
   if(!av||(!av.sk&&!av.pt)) return '';
   let s='';
   if(av.sk) s+=dRow('Aldığı Şeker',`<b>${sayi(av.sk)} kg</b>${av.sc?` <span style="color:var(--soluk);font-weight:400">(${sayi(av.sc)} çuval)</span>`:''}`);
-  if(av.pt){
-    s+=dRow('Yaş Posa / Küspe',`<b>${sayi(av.pt)} ton</b>${av.pk?` <span style="color:var(--soluk);font-weight:400">(${tam(av.pk)} kart)</span>`:''}`);
-    if(av.pd&&av.pd.length) s+=dRow('Posa Alım Tarihi',esc(av.pd.join(' · ')));
+  let parti=0;
+  for(let q=1;q<=9;q++){
+    const t=av['p'+q]; if(!t) continue;
+    parti++;
+    const tar=av['p'+q+'d'];
+    s+=dRow(`${q}. Parti Küspe`,`<b>${sayi(t)} ton</b>`+
+      (av['p'+q+'k']?` <span style="color:var(--soluk);font-weight:400">(${tam(av['p'+q+'k'])} kart)</span>`:'')+
+      (tar&&tar.length?`<div style="color:var(--soluk);font-weight:400;font-size:12px">${esc(tar.join(' · '))}</div>`:''));
   }
+  if(!parti&&av.pt) s+=dRow('Yaş Posa / Küspe',`<b>${sayi(av.pt)} ton</b>${av.pk?` <span style="color:var(--soluk);font-weight:400">(${tam(av.pk)} kart)</span>`:''}`);
+  if(parti>1) s+=`<div class="dSatir" style="border-top:2px solid var(--cizgi);margin-top:2px;padding-top:11px">
+      <div class="de"><b>TOPLAM KÜSPE</b></div>
+      <div class="dv"><b style="font-size:17px">${sayi(av.pt)} ton</b>${
+        av.pk?`<div style="color:var(--soluk);font-weight:400;font-size:12px">${tam(av.pk)} kart</div>`:''}</div></div>`;
   return `<div class="bolumBaslik">Şeker ve Yaş Posa</div><div class="kart">${s}</div>`;
 }
 function avansTop(l){
@@ -476,6 +486,7 @@ function avansTop(l){
     const a=AVANSIX[c.g+'-'+c.s]; if(!a) continue;
     o.n++;
     for(const k of ['a1','a2','a3','a4','a5','gu','tp','sk','sc','pt','pk']) o[k]+=(a[k]||0);
+    for(let q=1;q<=9;q++) if(a['p'+q]) o['p'+q]=(o['p'+q]||0)+a['p'+q];
   }
   return o;
 }
@@ -909,7 +920,9 @@ function ozetCiz(){
       if(a.gu) h+=`<div class="kpi"><div class="deger">${para(a.gu)}</div><div class="etiket">Gübre Avansı Toplamı</div></div>`;
       h+=`<div class="kpi vurgu"><div class="deger">${para(a.tp)}</div><div class="etiket">TOPLAM AVANS</div></div>`;
       if(a.sk) h+=`<div class="kpi"><div class="deger">${tam(Math.round(a.sk))}</div><div class="etiket">Şeker (kg)</div></div>`;
-      if(a.pt) h+=`<div class="kpi"><div class="deger">${tam(Math.round(a.pt))}</div><div class="etiket">Yaş Posa (ton)</div></div>`;
+      let pq=0; for(let q=1;q<=9;q++) if(a['p'+q]){ pq++;
+        h+=`<div class="kpi"><div class="deger">${tam(Math.round(a['p'+q]))}</div><div class="etiket">${q}. Parti Küspe (ton)</div></div>`; }
+      if(a.pt) h+=`<div class="kpi${pq>1?' vurgu':''}"><div class="deger">${tam(Math.round(a.pt))}</div><div class="etiket">${pq>1?'TOPLAM KÜSPE (ton)':'Yaş Posa (ton)'}</div></div>`;
       return h;})()}
     ${(()=>{const t=takipTop(taban); return t.n?`
     <div class="kpi vurgu"><div class="deger">${tam(Math.round(t.getirilen))}</div><div class="etiket">Getirilen (ton)</div></div>
@@ -1052,14 +1065,14 @@ function yAvansParse(wb){
   const paraKol=(h)=>{ for(let i=0;i<h.length;i++){ const x=up(h[i]);
       if(x.indexOf('¨')>=0||x.indexOf('AVANS MİKTARI')>=0||x.indexOf('AVANS MIKTARI')>=0) return i; } return -1; };
   const out={}; const rec=(g,n)=>{const k=(g|0)+'-'+(n|0); return out[k]||(out[k]={});};
-  let sayfa=0;
+  let sayfa=0, avansVar=false, sekerVar=false;
   const AV=[['KİMYEVİ GÜBRE','gu',8],['1.AVANS','a1',9],['2.AVANS','a2',9],
             ['3.AVANS','a3',9],['4.AVANS','a4',9],['5.AVANS','a5',9]];
   for(const [kalip,alan,tc] of AV){
     const sn=bul(kalip); if(!sn) continue;
     const rows=rowsOf(sn), hi=hdr(rows); if(hi<0) continue;
     const pc=paraKol(rows[hi]||[]); if(pc<0) continue;
-    sayfa++;
+    sayfa++; avansVar=true;
     for(let i=hi+1;i<rows.length;i++){
       const r=rows[i]||[], g=r[2], n=r[3];
       if(typeof g!=='number'||typeof n!=='number') continue;
@@ -1073,30 +1086,68 @@ function yAvansParse(wb){
     if(hi>=0){ const h=(rows[hi]||[]).map(up);
       let kgc=h.findIndex(x=>x==='KG.'||x==='KG'); if(kgc<0) kgc=9;
       let cuc=h.findIndex(x=>x.indexOf('ÇUVAL')>=0); if(cuc<0) cuc=10;
-      sayfa++;
+      sayfa++; sekerVar=true;
       for(let i=hi+1;i<rows.length;i++){ const r=rows[i]||[], g=r[2], n=r[3];
         if(typeof g!=='number'||typeof n!=='number') continue;
         const kg=sNum(r[kgc]), cu=sNum(r[cuc]), d=rec(g,n);
         if(kg) d.sk=r2((d.sk||0)+kg);
         if(cu) d.sc=Math.round(((d.sc||0)+cu)*10)/10; } } }
-  const ps=bul('POSA');
-  if(ps){ const rows=rowsOf(ps); let hi=-1;
-    for(let i=0;i<Math.min(rows.length,40);i++) if((rows[i]||[]).some(x=>up(x)==='ADI SOYADI')){hi=i;break;}
-    if(hi>=0){ sayfa++;
-      for(let i=hi+1;i<rows.length;i++){ const r=rows[i]||[], g=r[3], n=r[5];
-        if(typeof g!=='number'||typeof n!=='number') continue;
-        const t=sNum(r[7]), d=rec(g,n);
-        if(t){ d.pt=r2((d.pt||0)+t); d.pk=(d.pk||0)+1; }
-        const tar=r[2];
-        if(tar instanceof Date&&!isNaN(tar)){
-          const s=('0'+tar.getDate()).slice(-2)+'.'+('0'+(tar.getMonth()+1)).slice(-2)+'.'+tar.getFullYear();
-          d.pd=d.pd||[]; if(d.pd.indexOf(s)<0&&d.pd.length<4) d.pd.push(s);
-        } } } }
-  let n=0;
-  for(const k in out){ const d=out[k];
-    d.tp=r2(['a1','a2','a3','a4','a5','gu'].reduce((a,x)=>a+(d[x]||0),0)); n++; }
-  if(!n) throw new Error('Avans dosyasında kayıt bulunamadı. Çiftçi_Avanslar.xlsx mi seçtiniz?');
-  return {avans:out,n:n,sayfa:sayfa};
+  /* yaş posa: bir dosyada birden çok parti olabilir, her sayfa ayrı parti */
+  const partiler=[];
+  for(const ad in sheets){
+    if(ad.indexOf('POSA')<0) continue;
+    const sn=sheets[ad], rows=rowsOf(sn);
+    let hi=-1;
+    for(let i=0;i<Math.min(rows.length,40);i++)
+      if((rows[i]||[]).some(x=>up(x).indexOf('ADI SOYADI')===0)){hi=i;break;}
+    if(hi<0) continue;
+    // parti no: sayfa adından, yoksa başlık satırlarından, yoksa 1
+    let parti=0, ara=ad+' '+rows.slice(0,hi).map(r=>(r||[]).map(up).join(' ')).join(' ');
+    const m=ara.match(/(\d+)\s*\.\s*PART[İI]/) || ad.match(/(?:^|\s)(\d+)\s*\./);
+    if(m) parti=parseInt(m[1],10);
+    if(!parti||parti<1||parti>9) parti=1;
+    const A='p'+parti;
+    if(partiler.indexOf(parti)<0) partiler.push(parti);
+    sayfa++;
+    for(let i=hi+1;i<rows.length;i++){ const r=rows[i]||[], g=r[3], n=r[5];
+      if(typeof g!=='number'||typeof n!=='number') continue;
+      const t=sNum(r[7]), d=rec(g,n);
+      if(t){ d[A]=r2((d[A]||0)+t); d[A+'k']=(d[A+'k']||0)+1; }
+      const tar=r[2];
+      if(tar instanceof Date&&!isNaN(tar)){
+        const s=('0'+tar.getDate()).slice(-2)+'.'+('0'+(tar.getMonth()+1)).slice(-2)+'.'+tar.getFullYear();
+        d[A+'d']=d[A+'d']||[]; if(d[A+'d'].indexOf(s)<0&&d[A+'d'].length<4) d[A+'d'].push(s);
+      } }
+  }
+  let n=0; for(const k in out) n++;
+  if(!n) throw new Error('Dosyada tanınan kayıt yok. Çiftçi_Avanslar.xlsx veya bir yaş posa listesi seçin.');
+  return {avans:out,n:n,sayfa:sayfa,
+          kapsam:{avans:avansVar,seker:sekerVar,posa:partiler.sort((a,b)=>a-b)}};
+}
+/* eski avans.json ile yeni dosyayı birleştirir: yüklenen dosya hangi bölümleri
+   içeriyorsa sadece onları yeniler, gerisi olduğu gibi kalır. */
+const AV_ALAN=['a1','a2','a3','a4','a5','gu','a1t','a2t','a3t','a4t','a5t','gut'];
+function yAvansBirlestir(eski,yeni,kapsam){
+  const r2=(v)=>Math.round(v*100)/100, out={};
+  const anahtar={}; for(const k in (eski||{})) anahtar[k]=1; for(const k in yeni) anahtar[k]=1;
+  for(const k in anahtar){
+    const d=Object.assign({},(eski||{})[k]||{});
+    // eski tek partili şemayı 1. partiye taşı
+    if(d.pt!=null&&d.p1==null){ d.p1=d.pt; d.p1k=d.pk||0; if(d.pd) d.p1d=d.pd; }
+    delete d.pd; delete d.pt; delete d.pk; delete d.tp;
+    if(kapsam.avans) for(const f of AV_ALAN) delete d[f];
+    if(kapsam.seker){ delete d.sk; delete d.sc; }
+    for(const p of kapsam.posa){ delete d['p'+p]; delete d['p'+p+'k']; delete d['p'+p+'d']; }
+    Object.assign(d,yeni[k]||{});
+    const tp=r2(['a1','a2','a3','a4','a5','gu'].reduce((a,x)=>a+(d[x]||0),0));
+    if(tp) d.tp=tp;
+    let pt=0,pk=0;
+    for(let p=1;p<=9;p++){ pt+=d['p'+p]||0; pk+=d['p'+p+'k']||0; }
+    if(pt){ d.pt=r2(pt); d.pk=pk; }
+    for(const f in d) if(d[f]===0||d[f]==null) delete d[f];
+    if(Object.keys(d).length) out[k]=d;
+  }
+  return out;
 }
 function yoneticiAc(){
   sayfaAc('Veri Güncelle',`
@@ -1168,14 +1219,27 @@ function yoneticiAc(){
     await xlsxYukle();
     const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});
     const p=yAvansParse(wb);
-    let tp=0,sk=0,pt=0;
-    for(const k in p.avans){const d=p.avans[k]; tp+=d.tp||0; sk+=d.sk||0; pt+=d.pt||0;}
-    return {dosya:f,n:p.n,sayfa:p.sayfa,tp:tp,sk:sk,pt:pt,
+    // yayındaki avans.json'u al, yüklenen dosyanın kapsadığı bölümleri yenile
+    let eski=null;
+    try{ const r=await fetch('avans.json?t='+Date.now(),{cache:'no-store'});
+         if(r.ok){ const j=await r.json(); eski=j.avans||null; } }catch(e){}
+    if(!eski&&AVANSIX&&Object.keys(AVANSIX).length) eski=AVANSIX;
+    const birles=yAvansBirlestir(eski,p.avans,p.kapsam);
+    let tp=0,sk=0,pt=0,n=0, parti={};
+    for(const k in birles){ const d=birles[k]; n++;
+      tp+=d.tp||0; sk+=d.sk||0; pt+=d.pt||0;
+      for(let q=1;q<=9;q++) if(d['p'+q]) parti[q]=(parti[q]||0)+d['p'+q]; }
+    const bolum=[]; if(p.kapsam.avans) bolum.push('avans'); if(p.kapsam.seker) bolum.push('şeker');
+    for(const q of p.kapsam.posa) bolum.push(q+'. parti posa');
+    return {dosya:f,n:n,yeni:p.n,sayfa:p.sayfa,tp:tp,sk:sk,pt:pt,parti:parti,bolum:bolum,
       metin:JSON.stringify({meta:{kaynak:f.name,updatedAt:new Date().toISOString(),
-        n:p.n,sayfa:p.sayfa},avans:p.avans})};
+        n:n,sayfa:p.sayfa},avans:birles})};
   };
-  const aOzet=(p)=>`${tam(p.n)} çiftçi · ${p.sayfa} sayfa<br>
-    Toplam avans: <b>${para(p.tp)}</b> · Şeker: ${tam(Math.round(p.sk))} kg · Posa: ${tam(Math.round(p.pt))} ton`;
+  const aOzet=(p)=>{
+    let ps=''; for(const q in p.parti) ps+=` · ${q}. parti ${tam(Math.round(p.parti[q]))} t`;
+    return `Yenilenen: <b>${p.bolum.join(', ')||'—'}</b> (${tam(p.yeni)} kayıt)<br>
+    Dosyada toplam ${tam(p.n)} çiftçi · Avans <b>${para(p.tp)}</b> · Şeker ${tam(Math.round(p.sk))} kg<br>
+    Küspe toplam <b>${tam(Math.round(p.pt))} t</b>${ps}`;};
   ic.querySelector('#aYayin').onclick=async()=>{
     const b=ic.querySelector('#aYayin'); b.disabled=true;
     try{
