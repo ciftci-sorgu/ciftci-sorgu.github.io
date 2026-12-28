@@ -164,6 +164,8 @@ nav button.aktif{color:var(--koyu2)}
 .tr-bitti{background:#fee2e2; color:var(--kirmizi)}
 .tr-devam{background:var(--acikyesil); color:#166534}
 .tr-yok{background:#e9eeeb; color:var(--soluk)}
+.tr-mavi{background:#dbeafe; color:#1d4ed8}
+#randevuAlan .bolumBaslik{overflow:hidden}
 .grupOzet{flex-wrap:wrap}
 .grupOzet>div{flex:1 1 33%}
 </style>
@@ -227,6 +229,11 @@ nav button.aktif{color:var(--koyu2)}
       <div id="takipAlan"></div>
     </section>
 
+    <!-- RANDEVU -->
+    <section id="sekme-randevu" class="sekme">
+      <div id="randevuAlan"></div>
+    </section>
+
     <!-- ÖZET -->
     <section id="sekme-ozet" class="sekme">
       <div id="ozetAlan"></div>
@@ -237,6 +244,7 @@ nav button.aktif{color:var(--koyu2)}
     <button data-sekme="sorgu" class="aktif"><span class="ikon">🔍</span>Sorgula</button>
     <button data-sekme="gruplar"><span class="ikon">👥</span>Gruplar</button>
     <button data-sekme="takip"><span class="ikon">🚛</span>Takip</button>
+    <button data-sekme="randevu"><span class="ikon">📅</span>Randevu</button>
     <button data-sekme="ozet"><span class="ikon">📊</span>Özet</button>
   </nav>
 </div>
@@ -356,11 +364,12 @@ function uygAc(){
   $('#surumYazi').textContent=`${VERI.bolge} BÖLGE · Veri: ${SURUM} · ${nf0.format(VERI.ciftciler.length)} çiftçi`;
   filtreDoldur(); baglantilar(); ciz();
   kurBannerAyarla();
-  takipYukle(); avansYukle();
+  takipYukle(); avansYukle(); randevuYukle();
   setInterval(sessizGuncelle, 30*60*1000);
+  setInterval(()=>{ if(sekmeAktif==='randevu'&&!document.querySelector('#sayfa').classList.contains('acik')) randevuCiz(); }, 5*60*1000);
   // uygulama arka plandan öne gelince veriyi sessizce tazele
   document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState==='visible'){ sessizGuncelle(); takipYukle(); avansYukle(); }
+    if(document.visibilityState==='visible'){ sessizGuncelle(); takipYukle(); avansYukle(); randevuYukle(); }
   });
 }
 function filtreDoldur(){
@@ -404,7 +413,143 @@ function ciz(){
   if(sekmeAktif==='sorgu') sorguCiz();
   else if(sekmeAktif==='gruplar') gruplarCiz();
   else if(sekmeAktif==='takip') takipCiz();
+  else if(sekmeAktif==='randevu') randevuCiz();
   else ozetCiz();
+}
+
+/* ================= randevular ================= */
+let RANDEVU=null, RANDEVUIX={}, RANDEVUK={};
+const RV_KANTAR=['AKGÜN','ALPASLAN','BEYLERLİ','DİNAR','YEŞİLHÜYÜK','DAZKIRI','EVCİLER'];
+function rvZaman(x){
+  if(!x) return '—';
+  const d=new Date(x); if(isNaN(d)) return '—';
+  return d.toLocaleDateString('tr-TR')+' '+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+}
+function rvGun(t){ const d=String(t||'').split('.'); return d.length===3?d[2]+d[1]+d[0]:'99999999'; }
+function rvBugun(){ const d=new Date();
+  return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear(); }
+function rvDizin(){
+  RANDEVUIX={}; RANDEVUK={};
+  for(const r of (RANDEVU&&RANDEVU.liste)||[]){
+    (RANDEVUIX[r.g+'-'+r.s]=RANDEVUIX[r.g+'-'+r.s]||[]).push(r);
+    const k=yUp(r.k||'—'); (RANDEVUK[k]=RANDEVUK[k]||[]).push(r);
+  }
+  const sr=(a,b)=>rvGun(a.t)===rvGun(b.t)?(a.b<b.b?-1:a.b>b.b?1:0):(rvGun(a.t)<rvGun(b.t)?-1:1);
+  for(const k in RANDEVUIX) RANDEVUIX[k].sort(sr);
+  for(const k in RANDEVUK) RANDEVUK[k].sort(sr);
+}
+async function randevuYukle(){
+  try{
+    const r=await fetch('randevu.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok) throw new Error('yok');
+    RANDEVU=await r.json();
+  }catch(e){ RANDEVU=null; }
+  rvDizin();
+  if(sekmeAktif==='randevu') randevuCiz();
+}
+/* randevunun bitiş anı — gün + bitiş saati. Saati geçen randevu "geçmiş" sayılır. */
+function rvBitisTs(r){
+  const d=String(r.t||'').split('.');
+  if(d.length!==3) return 0;
+  const s=String(r.e||r.b||'23:59').split(':');
+  const dt=new Date(+d[2],+d[1]-1,+d[0],+(s[0]||0),+(s[1]||0),0);
+  return isNaN(dt)?0:dt.getTime();
+}
+function rvGecti(r){ const t=rvBitisTs(r); return t>0&&t<Date.now(); }
+function rvTarihEtiket(t){
+  const g=rvGun(t), bg=rvGun(rvBugun());
+  if(g===bg) return '<span class="tRozet tr-devam">Bugün</span>';
+  const y=new Date(); y.setDate(y.getDate()+1);
+  const yg=('0'+y.getDate()).slice(-2)+'.'+('0'+(y.getMonth()+1)).slice(-2)+'.'+y.getFullYear();
+  if(g===rvGun(yg)) return '<span class="tRozet tr-mavi">Yarın</span>';
+  if(g<bg) return '<span class="tRozet tr-yok">Geçti</span>';
+  return '';
+}
+function rvEtiket(r){ return rvGecti(r)?'<span class="tRozet tr-yok">Geçti</span>':rvTarihEtiket(r.t); }
+function randevuCiz(){
+  const kap=$('#randevuAlan');
+  if(!RANDEVU||!RANDEVU.liste||!RANDEVU.liste.length){
+    kap.innerHTML=`<div class="bosDurum">Henüz randevu verisi yüklenmemiş.<br>
+      <span style="font-size:12.5px">Bölge şefi listeyi yükleyince burada görünecek.</span></div>`;
+    return;
+  }
+  const m=RANDEVU.meta||{};
+  const kaps=RANDEVU.liste.filter(r=>(!filtre.kantar||yUp(r.k)===yUp(filtre.kantar))
+    &&(!filtre.koy||yUp(r.v)===yUp(filtre.koy)));
+  const gelecek=kaps.filter(r=>!rvGecti(r));
+  let h=`<div class="takipUst">
+    <div><b>${tam(gelecek.length)}</b> bekleyen randevu · ${tam(kaps.length)} listede</div>
+    <div style="font-size:12px;color:var(--soluk);margin-top:3px">
+      ${esc((m.tarihler||[]).join(' · '))}</div>
+    <div style="font-size:12px;color:var(--soluk);margin-top:3px">
+      Güncelleme: ${esc(rvZaman(m.updatedAt))}</div>
+  </div><div class="bolumBaslik">Kantarlar</div>`;
+  let sira=RV_KANTAR.filter(k=>RANDEVUK[k]).concat(Object.keys(RANDEVUK).filter(k=>RV_KANTAR.indexOf(k)<0).sort());
+  if(filtre.kantar) sira=sira.filter(k=>k===yUp(filtre.kantar));
+  for(const k of sira){
+    const l=RANDEVUK[k].filter(r=>!filtre.koy||yUp(r.v)===yUp(filtre.koy));
+    if(!l.length) continue;
+    const ileri=l.filter(r=>!rvGecti(r));
+    const ilk=ileri[0], ton=ileri.reduce((a,r)=>a+(r.to||0),0);
+    h+=`<div class="satir" data-rvk="${esc(k)}"${ileri.length?'':' style="opacity:.5"'}>
+      <div class="sol"><div class="isim"><span class="ad">${esc(k)}</span></div>
+        <div class="altsatir">${ilk?`Sıradaki: ${esc(ilk.t)} ${esc(ilk.b)} · ${esc(ilk.a)}`:'Bekleyen randevu yok'}</div></div>
+      <div class="sag"><div class="v1">${tam(ileri.length)}</div><div class="v2">${ileri.length?sayi(ton)+' ton':'—'}</div></div>
+    </div>`;
+  }
+  kap.innerHTML=h;
+  kap.querySelectorAll('[data-rvk]').forEach(e=>e.onclick=()=>rvKantarAc(e.dataset.rvk));
+}
+function rvSatir(r,isim){
+  return `<div class="dSatir">
+    <div class="de"><b style="color:var(--metin)">${esc(r.b)}–${esc(r.e)}</b>
+      ${isim?`<div style="font-size:13px;margin-top:2px">${esc(r.a)}</div>
+      <div style="font-size:12px;color:var(--soluk)">${esc(r.v||'')} · ${r.g}-${r.s}</div>`:''}</div>
+    <div class="dv"><b>${r.to?sayi(r.to)+' ton':''}</b>
+      ${r.bk?`<div style="color:var(--soluk);font-weight:400;font-size:11.5px">Barkod ${esc(String(r.bk))}</div>`:''}</div>
+  </div>`;
+}
+function rvGunlereBol(liste,isim){
+  const g={}; for(const r of liste) (g[r.t]=g[r.t]||[]).push(r);
+  const gunler=Object.keys(g).sort((a,b)=>rvGun(a)<rvGun(b)?-1:1);
+  let h='';
+  for(const t of gunler){
+    h+=`<div class="bolumBaslik">${esc(t)} ${rvTarihEtiket(t)}
+      <span style="float:right;font-weight:600;color:var(--soluk)">${tam(g[t].length)} randevu</span></div>
+      <div class="kart">${g[t].map(r=>rvSatir(r,isim)).join('')}</div>`;
+  }
+  return h;
+}
+function rvKantarAc(k){
+  const l=(RANDEVUK[k]||[]).filter(r=>!filtre.koy||yUp(r.v)===yUp(filtre.koy));
+  const ileri=l.filter(r=>!rvGecti(r));
+  const ton=ileri.reduce((a,r)=>a+(r.to||0),0);
+  let h=`<div class="kartUst"><div style="font-size:15px;font-weight:700">${esc(k)} Kantarı</div>
+    <div style="font-size:12.5px;opacity:.9;margin-top:3px">${tam(ileri.length)} bekleyen randevu · ${sayi(ton)} ton</div></div>`;
+  h+=ileri.length?rvGunlereBol(ileri,true):`<div class="bosDurum">Bekleyen randevu yok.<br>
+    <span style="font-size:12.5px">Saati geçmiş randevular listelenmez.</span></div>`;
+  sayfaAc(k+' Randevuları',h);
+}
+function randevuHtml(c){
+  const l=RANDEVUIX[c.g+'-'+c.s];
+  if(!l||!l.length) return '';
+  const ileri=l.filter(r=>!rvGecti(r)), gecmis=l.filter(r=>rvGecti(r));
+  const sat=(r)=>`<div class="dSatir"${rvGecti(r)?' style="opacity:.55"':''}>
+    <div class="de"><b style="color:var(--metin)">${esc(r.t)}</b> ${rvEtiket(r)}
+      <div style="font-size:12.5px;color:var(--soluk)">${esc(r.b)}–${esc(r.e)}</div></div>
+    <div class="dv"><b>${r.to?sayi(r.to)+' ton':''}</b>
+      ${r.bk?`<div style="color:var(--soluk);font-weight:400;font-size:11.5px">Barkod ${esc(String(r.bk))}</div>`:''}</div></div>`;
+  let s=ileri.map(sat).join('');
+  if(gecmis.length) s+=`<div class="dSatir" style="padding-top:9px"><div class="de"
+    style="font-size:11.5px;font-weight:700;color:var(--soluk);letter-spacing:.3px">GEÇMİŞ</div></div>`
+    +gecmis.map(sat).join('');
+  const tt=l.reduce((a,r)=>a+(r.to||0),0);
+  s+=`<div class="dSatir" style="border-top:2px solid var(--cizgi);margin-top:2px;padding-top:11px">
+    <div class="de"><b>TOPLAM RANDEVU</b></div>
+    <div class="dv"><b style="font-size:17px">${tam(l.length)} adet</b>
+      <div style="color:var(--soluk);font-weight:400;font-size:12px">${sayi(tt)} ton</div></div></div>`;
+  return `<div class="bolumBaslik">Randevular${ileri.length?` <span class="tRozet tr-devam">${tam(ileri.length)} bekleyen</span>`:''}</div>
+    <div class="kart">${s}</div>`;
 }
 
 /* ================= takip (tesellüm) ================= */
@@ -864,6 +1009,8 @@ function ciftciAc(c){
 
   ${tesellumHtml}
 
+  ${randevuHtml(c)}
+
   ${avansHtml(c)}
   ${digerler.length?`<div class="bolumBaslik">Aynı Kişinin Diğer Kayıtları</div>${listeHtml(digerler)}`:''}
   `;
@@ -1149,6 +1296,53 @@ function yAvansBirlestir(eski,yeni,kapsam){
   }
   return out;
 }
+/* ---- randevu listesi -> randevu.json ---- */
+function yRandevuParse(wb){
+  const up=(s)=>yUp(String(s==null?'':s)).replace(/\s+/g,' ').trim();
+  const rowsOf=(sn)=>XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+  let rows=null;
+  for(const sn of wb.SheetNames){
+    const rs=rowsOf(sn);
+    for(let i=0;i<Math.min(rs.length,30);i++){
+      const h=(rs[i]||[]).map(up);
+      if(h.indexOf('KANTAR')>=0&&h.indexOf('GRUP')>=0){ rows={rs:rs,hi:i,h:h}; break; }
+    }
+    if(rows) break;
+  }
+  if(!rows) throw new Error('Randevu listesi bulunamadı. Başlıkları KANTAR, GRUP, SIRA olan dosyayı seçin.');
+  const H=rows.h;
+  const col=(...ad)=>{ for(const a of ad){ const i=H.indexOf(a); if(i>=0) return i; }
+    for(const a of ad){ for(let i=0;i<H.length;i++) if(H[i].indexOf(a)===0) return i; } return -1; };
+  const C={k:col('KANTAR'),v:col('KÖY'),g:col('GRUP'),s:col('SIRA'),a:col('AD'),y:col('SOYAD'),
+           t:col('RTARİH','TARİH'),b:col('BAŞLANGIÇ SAATİ'),e:col('BİTİŞ SAATİ'),
+           to:col('TONAJ'),bk:col('BARKOD')};
+  const iki=(n)=>('0'+n).slice(-2);
+  const saat=(v)=>{ if(v==null||v==='') return '';
+    if(v instanceof Date&&!isNaN(v)) return iki(v.getHours())+':'+iki(v.getMinutes());
+    if(typeof v==='number'){ const m=Math.round((v%1)*1440); return iki(Math.floor(m/60)%24)+':'+iki(m%60); }
+    return String(v).trim().slice(0,5); };
+  const tar=(v)=>{ if(v instanceof Date&&!isNaN(v)) return iki(v.getDate())+'.'+iki(v.getMonth()+1)+'.'+v.getFullYear();
+    return String(v==null?'':v).trim(); };
+  const L=[];
+  for(let i=rows.hi+1;i<rows.rs.length;i++){
+    const r=rows.rs[i]||[], g=r[C.g], s=r[C.s];
+    if(typeof g!=='number'||typeof s!=='number') continue;
+    let to=0; const tv=C.to>=0?r[C.to]:null;
+    if(tv!=null&&tv!==''){ const x=parseFloat(String(tv).replace(',','.'));
+      if(!isNaN(x)) to=x>1000?Math.round(x/10)/100:Math.round(x*100)/100; }
+    L.push({k:up(r[C.k]),v:up(r[C.v]),g:g|0,s:s|0,
+      a:((r[C.a]==null?'':r[C.a])+' '+(C.y>=0&&r[C.y]!=null?r[C.y]:'')).trim(),
+      t:tar(r[C.t]),b:saat(r[C.b]),e:saat(r[C.e]),to:to,
+      bk:C.bk>=0&&r[C.bk]!=null?r[C.bk]:null});
+  }
+  if(!L.length) throw new Error('Randevu listesinde satır bulunamadı.');
+  const gn=(t)=>{const d=String(t||'').split('.'); return d.length===3?d[2]+d[1]+d[0]:'99999999';};
+  L.sort((x,y)=>gn(x.t)===gn(y.t)?(x.b<y.b?-1:x.b>y.b?1:0):(gn(x.t)<gn(y.t)?-1:1));
+  const tarihler=[]; for(const r of L) if(tarihler.indexOf(r.t)<0) tarihler.push(r.t);
+  const kantar={}; for(const r of L) kantar[r.k]=(kantar[r.k]||0)+1;
+  const cift={}; for(const r of L) cift[r.g+'-'+r.s]=1;
+  return {liste:L,n:L.length,tarihler:tarihler,kantar:kantar,ciftci:Object.keys(cift).length};
+}
 function yoneticiAc(){
   sayfaAc('Veri Güncelle',`
     <div class="bolumBaslik">1 · GitHub Anahtarı</div>
@@ -1170,6 +1364,13 @@ function yoneticiAc(){
       <button id="aYayin" style="width:100%;margin-top:12px;padding:13px;border:none;border-radius:11px;background:var(--yesil);color:#fff;font-weight:700;font-size:15px">Çevir ve Yayınla</button>
       <button id="aIndir" style="width:100%;margin-top:8px;padding:11px;border:1px solid var(--cizgi);border-radius:11px;background:var(--kart);color:var(--metin);font-weight:600">Sadece avans.json indir</button>
       <div id="aDurum" class="sonucBilgi">Çiftçi_Avanslar.xlsx · avanslar değiştiğinde yüklenir, her gün gerekmez.</div>
+    </div>
+    <div class="bolumBaslik">4 · Randevu Listesi Excel'i</div>
+    <div class="kart" style="padding:12px">
+      <input id="rXl" type="file" accept=".xlsx" style="width:100%;font-size:13px">
+      <button id="rYayin" style="width:100%;margin-top:12px;padding:13px;border:none;border-radius:11px;background:var(--yesil);color:#fff;font-weight:700;font-size:15px">Çevir ve Yayınla</button>
+      <button id="rIndir" style="width:100%;margin-top:8px;padding:11px;border:1px solid var(--cizgi);border-radius:11px;background:var(--kart);color:var(--metin);font-weight:600">Sadece randevu.json indir</button>
+      <div id="rDurum" class="sonucBilgi">çiftçi_randevu.xlsx · her gün yüklenir, listenin tamamını değiştirir.</div>
     </div>`);
   const ic=$('#sayfaIc'), durum=ic.querySelector('#yDurum');
   const yaz=(m)=>{durum.innerHTML=m;};
@@ -1262,6 +1463,49 @@ function yoneticiAc(){
       setTimeout(()=>{URL.revokeObjectURL(u);a.remove();},2000);
       aYaz(`avans.json indirildi · ${aOzet(p)}`);
     }catch(e){ aYaz('<b style="color:var(--kirmizi)">'+esc(e.message||String(e))+'</b>'); }
+  };
+
+  /* --- 4. bölüm: randevu listesi --- */
+  const rDurum=ic.querySelector('#rDurum');
+  const rYaz=(m)=>{rDurum.innerHTML=m;};
+  const rPaketle=async()=>{
+    const f=ic.querySelector('#rXl').files[0];
+    if(!f) throw new Error('Önce randevu Excel dosyasını seçin.');
+    rYaz('Excel okunuyor…');
+    await xlsxYukle();
+    const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});
+    const p=yRandevuParse(wb);
+    return {dosya:f,p:p,metin:JSON.stringify({meta:{kaynak:f.name,
+      updatedAt:new Date().toISOString(),n:p.n,tarihler:p.tarihler},liste:p.liste})};
+  };
+  const rOzet=(x)=>{
+    const k=Object.keys(x.p.kantar).sort((a,b)=>x.p.kantar[b]-x.p.kantar[a])
+      .map(n=>`${n} ${tam(x.p.kantar[n])}`).join(' · ');
+    return `<b>${tam(x.p.n)}</b> randevu · ${tam(x.p.ciftci)} çiftçi<br>
+      ${esc(x.p.tarihler.join(' · '))}<br><span style="color:var(--soluk)">${esc(k)}</span>`;
+  };
+  ic.querySelector('#rYayin').onclick=async()=>{
+    const b=ic.querySelector('#rYayin'); b.disabled=true;
+    try{
+      const tok=ic.querySelector('#ghTok').value.trim();
+      if(tok) ghTokenYaz(tok);
+      const x=await rPaketle();
+      rYaz('GitHub\'a yazılıyor…');
+      await ghYayinla(x.metin,'randevu.json güncellendi · '+x.dosya.name,'randevu.json');
+      rYaz(`<b style="color:var(--yesil)">Yayınlandı ✓</b><br>${rOzet(x)}`);
+      toast('Randevular yayınlandı ✓'); randevuYukle();
+    }catch(e){ rYaz('<b style="color:var(--kirmizi)">'+esc(e.message||String(e))+'</b>'); }
+    b.disabled=false;
+  };
+  ic.querySelector('#rIndir').onclick=async()=>{
+    try{
+      const x=await rPaketle();
+      const u=URL.createObjectURL(new Blob([x.metin],{type:'application/json'}));
+      const a=document.createElement('a'); a.href=u; a.download='randevu.json';
+      document.body.appendChild(a); a.click();
+      setTimeout(()=>{URL.revokeObjectURL(u);a.remove();},2000);
+      rYaz(`randevu.json indirildi<br>${rOzet(x)}`);
+    }catch(e){ rYaz('<b style="color:var(--kirmizi)">'+esc(e.message||String(e))+'</b>'); }
   };
 }
 
